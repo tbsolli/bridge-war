@@ -6,7 +6,7 @@ const box = new T.BoxGeometry(),
   ball = new T.SphereGeometry(0.5, 8, 5);
 const X = (x: number) => 10 * x - 5,
   Z = (p: number) => 19 * p - 12;
-function model(blue: boolean, boss = false) {
+function model(blue: boolean, boss = false, explosive = false) {
   const parts: T.BufferGeometry[] = [];
   function part(
     color: number,
@@ -25,7 +25,7 @@ function model(blue: boolean, boss = false) {
     piece.setAttribute("color", new T.BufferAttribute(colors, 3));
     parts.push(piece);
   }
-  const armor = blue ? 0x067aff : 0xff273c,
+  const armor = explosive ? 0xff8200 : blue ? 0x067aff : 0xff273c,
     dark = blue ? 0x082768 : 0x960d27;
   for (const s of [-1, 1]) {
     part(dark, s * 0.318, 0.56, 0, 0.072, 0.135, 0.27);
@@ -56,6 +56,15 @@ function model(blue: boolean, boss = false) {
   if (!blue) {
     part(boss ? 0xffc552 : 0xa31127, 0, 1.21, 0, 0.085, 0.04, 0.31);
     part(0x391d35, 0, 0.49, 0.217, 0.33, 0.14, 0.04);
+  }
+  if (explosive) {
+    for (const sign of [-1, 1]) {
+      part(0x242038, sign * 0.33, 0.71, -0.13, 0.21, 0.73, 0.32);
+      part(0xffd038, sign * 0.33, 0.81, -0.13, 0.225, 0.2, 0.34);
+    }
+    part(0x25223a, 0, 1.204, 0, 0.47, 0.09, 0.42);
+    part(0xffff97, 0, 1.26, -0.062, 0.085, 0.04, 0.18);
+    part(0xffff97, 0, 1.26, 0.115, 0.085, 0.04, 0.068);
   }
   return mergeGeometries(parts);
 }
@@ -239,7 +248,31 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
   scene.add(ring);
-  const dynamic = [blues, reds, brute, boots, flashes, shadows, shots, trim];
+  const tanks = pool(model(false, false, true), 32, paint);
+  const waves = pool(
+    new T.RingGeometry(0.9, 1, 28).rotateX(-Math.PI / 2),
+    16,
+    flat,
+  );
+  const flames = pool(new T.IcosahedronGeometry(0.5), 16 * 9, solid);
+  const bolts = pool(box, 28, flat);
+  const dynamic = [
+    blues,
+    reds,
+    brute,
+    boots,
+    flashes,
+    shadows,
+    shots,
+    trim,
+    tanks,
+    waves,
+    flames,
+    bolts,
+  ];
+  const bursts: { start: number; x: number; z: number; radius: number }[] = [];
+  let arc: { start: number; x: number; to: number; z: number } | undefined;
+  let sequence = 0;
   const shock = new T.Mesh(
     new T.RingGeometry(0.93, 1, 48),
     new T.MeshBasicMaterial({
@@ -258,6 +291,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     time = 0;
   const streaks: {
     targets: number[];
+    boosted: boolean;
     special: boolean;
     rocket: boolean;
     start: number;
@@ -273,10 +307,21 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     gold: boolean;
   }[] = [];
   function effect(type: string, x: number, p: number, n: number) {
+    if (type === "blast" && bursts.length < 16) {
+      bursts.push({
+        start: time + Math.min(0.18, sequence++ * 0.08),
+        x: X(x),
+        z: Z(p),
+        radius: n,
+      });
+    }
+    if (type === "arc") arc = { start: time, x: X(game.x), to: X(x), z: Z(p) };
     if (type === "fire") {
+      sequence = 0;
       fired = time;
       streaks.push({
         targets: x >= 0.5 ? [2.5] : [],
+        boosted: game.charges > 0 && x < 0.5 && game.enemies.length > 0,
         special: game.special,
         rocket: game.weapon === "rocket",
         start: time,
@@ -317,7 +362,14 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     lane.position.set(game.x < 0.5 ? -2.35 : 2.35, 0.026, -7);
     for (let i = 0; i < 26; i++)
       trim.add(-4.5 + i * 0.36, 0.04, 7, 0.24, 0.024, 0.055, 0xeaffff);
-    function unit(blue: boolean, x: number, z: number, s: number, i: number) {
+    function unit(
+      blue: boolean,
+      x: number,
+      z: number,
+      s: number,
+      i: number,
+      explosive = false,
+    ) {
       const boss = s > 2;
       const phase = time * (boss ? 7 : 15) + i * 1.7;
       const stride = Math.sin(phase);
@@ -355,7 +407,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         );
       }
       shadows.add(x + 0.09 * s, 0.05, z - 0.06 * s, 0.87 * s, 1, 0.72 * s);
-      const group = blue ? blues : boss ? brute : reds;
+      const group = blue ? blues : boss ? brute : explosive ? tanks : reds;
       const recoil = reduced.matches
         ? 0
         : blue
@@ -380,6 +432,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         Z(e.progress),
         e.boss ? 3.65 : Math.min(0.97, 5 / game.rules.width),
         i,
+        e.explosive,
       );
     }
     const n = visible(game.count),
@@ -457,10 +510,10 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
           x,
           0.63,
           z,
-          f.special ? 0.21 : 0.115,
+          f.special || f.boosted ? 0.21 : 0.115,
           0.105,
-          f.special ? 1.65 : 1.1,
-          f.special ? 0x00bfff : 0xff9b14,
+          f.special || f.boosted ? 1.65 : 1.1,
+          f.special ? 0x00bfff : f.boosted ? 0xff5309 : 0xff9b14,
         );
         shots.add(
           x,
@@ -488,6 +541,70 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         a.gold ? 0xffdc17 : t < 0.22 ? 0xfff2ac : 0xff4931,
       );
     }
+    for (let j = bursts.length - 1; j >= 0; j--) {
+      const b = bursts[j],
+        t = (time - b.start) / 0.48;
+      if (t >= 1) {
+        bursts.splice(j, 1);
+        continue;
+      }
+      if (t < 0) continue;
+      const r = b.radius * (reduced.matches ? 1 : 1 - (1 - t) ** 3);
+      if (t < 0.75)
+        waves.add(b.x, 0.12, b.z, r, 1, r, t < 0.32 ? 0xfff499 : 0xff8018);
+      if (reduced.matches) continue;
+      for (let k = 0; k < 9; k++) {
+        const angle = k * 2.4;
+        const a = r * (0.18 + 0.075 * k);
+        const size =
+          b.radius * (0.88 - 0.055 * k) * Math.sin(Math.PI * Math.sqrt(t));
+        const shade =
+          t < 0.24
+            ? k % 2
+              ? 0xffaf15
+              : 0xffed83
+            : t < 0.56
+              ? k % 2
+                ? 0xff8013
+                : 0xfc4210
+              : 0x495066;
+        flames.add(
+          b.x + Math.cos(angle) * a,
+          0.45 + t * (1.25 + 0.12 * k),
+          b.z + Math.sin(angle) * a,
+          size,
+          size * 1.22,
+          size,
+          shade,
+        );
+      }
+    }
+    if (arc && time - arc.start < 0.16 && !reduced.matches) {
+      let x = arc.x,
+        z = 6.7;
+      const segments = 14;
+      for (let k = 1; k <= segments; k++) {
+        const t = k / segments,
+          nx =
+            arc.x +
+            (arc.to - arc.x) * t +
+            (k === segments ? 0 : 0.21 * Math.sin(k * 4.15 + time * 27)),
+          nz = 6.7 + (arc.z - 6.7) * t;
+        const length = Math.hypot(nx - x, nz - z);
+        for (const core of [false, true]) {
+          const w = core ? 0.058 : 0.155;
+          const i = bolts.mesh.count++;
+          matrix
+            .makeRotationY(Math.atan2(nx - x, nz - z))
+            .scale(vector.set(w, w, length + 0.05))
+            .setPosition((x + nx) / 2, core ? 1.03 : 0.95, (z + nz) / 2);
+          bolts.mesh.setMatrixAt(i, matrix);
+          bolts.mesh.setColorAt(i, color.setHex(core ? 0xedffff : 0x00aaff));
+        }
+        x = nx;
+        z = nz;
+      }
+    }
     const elapsed = time - detonation;
     shock.visible = !reduced.matches && elapsed < 0.48;
     if (shock.visible) {
@@ -507,7 +624,14 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     effect,
     stats: () => ({
       ...renderer.info.render,
-      units: reds.mesh.count + blues.mesh.count + brute.mesh.count,
+      tanks: tanks.mesh.count,
+      bursts: waves.mesh.count,
+      arcs: bolts.mesh.count,
+      units:
+        tanks.mesh.count +
+        reds.mesh.count +
+        blues.mesh.count +
+        brute.mesh.count,
       bullets: shots.mesh.count,
     }),
   };

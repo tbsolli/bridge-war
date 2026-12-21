@@ -1,4 +1,4 @@
-import { HZ, type Game, type Effect } from "./game.ts";
+import { overdrive, HZ, type Game, type Effect } from "./game.ts";
 import { reward } from "./progression.ts";
 
 export class Streak {
@@ -27,6 +27,7 @@ export function combatFeedback(
     victory = byId("victory");
   const wallet = byId("wallet"),
     boss = byId("boss");
+  const boost = byId("boost");
   const chain = new Streak();
   let coinIndex = 0,
     lastCoin = -Infinity,
@@ -111,6 +112,7 @@ export function combatFeedback(
         }
       }
     }
+    if (type === "cascade") toast(byId("cascade"), "CHAIN ×" + n, 790);
     if (type === "claim") {
       bonus.style.left = Math.max(23, Math.min(77, project(x, 1).x)) + "%";
       toast(bonus, detail ?? "", 950);
@@ -119,6 +121,16 @@ export function combatFeedback(
     if (type === "impact" && n === 5) bounce(boss.querySelector("b")!);
   };
   function draw() {
+    boost.hidden = !game.charges || !!game.failed;
+    if (!boost.hidden) {
+      const text =
+        "+" +
+        100 / Number(overdrive.divisor) +
+        "%  " +
+        "◆".repeat(game.charges) +
+        "◇".repeat(overdrive.charges - game.charges);
+      if (text !== boost.textContent) boost.textContent = text;
+    }
     const active = chain.active(game.tick) && !game.failed;
     streak.hidden = !active;
     if (active) {

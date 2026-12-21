@@ -326,3 +326,84 @@ test("reward callouts report actual rounded gains and capped fire rate", () => {
   g.step();
   assert.deepEqual(calls, ["+6 THIS WAVE", "+0.5 VOLLEYS/S"]);
 });
+
+test("a linked pair scores once per victim and never hits a brute or a distant rank", () => {
+  const g = new Game();
+  g.spawn(false, 0.6, true);
+  g.spawn(false, 0.546, true);
+  g.spawn(true, 0.53);
+  g.spawn(false, 0);
+  const events = [];
+  g.effect = (type, x, p, n) => events.push([type, n]);
+  g.count = 9n;
+  g.volley();
+  // Four in the first rank and three in the second. The outer three survive.
+  assert.deepEqual(
+    g.enemies.slice(0, 10).map((e) => e.hp),
+    [0n, 0n, 0n, 0n, 3n, 3n, 0n, 0n, 0n, 3n],
+  );
+  assert.equal(g.kills, 7);
+  assert.equal(g.profile.coins, 7);
+  assert.equal(g.waveCoins, 7);
+  assert.equal(g.charges, 3);
+  assert.equal(g.enemies.find((e) => e.boss).hp, 321n);
+  assert.ok(g.enemies.slice(-5).every((e) => e.hp === 3n));
+  assert.equal(events.filter(([k]) => k === "blast").length, 2);
+  assert.deepEqual(
+    events.filter(([k]) => k === "cascade"),
+    [["cascade", 2]],
+  );
+});
+test("crossing explosives cannot trigger explosions or rewards by breaching", () => {
+  const g = new Game();
+  g.x = g.target = 0.75;
+  g.tick = 3;
+  g.spawn(false, 1, true);
+  g.step();
+  assert.equal(g.count, 3n);
+  assert.equal(g.profile.coins, 0);
+});
+test("pulse ignites a nearby tank first, rocket splash rounds up and excludes the direct target", () => {
+  const pulse = new Game();
+  pulse.weapon = "pulse";
+  pulse.volleyIndex = 4;
+  pulse.count = 1n;
+  pulse.spawn(false, 0.45);
+  pulse.spawn(false, 0.39, true);
+  pulse.volley();
+  assert.equal(pulse.enemies[7].hp, 0n);
+  assert.equal(pulse.enemies[0].hp, 2n);
+  const rocket = new Game();
+  rocket.weapon = "rocket";
+  rocket.volleyIndex = 7;
+  rocket.count = 1n;
+  rocket.spawn(false, 0.55);
+  rocket.volley();
+  assert.deepEqual(
+    rocket.enemies.map((e) => e.hp),
+    [1n, 1n, 1n, 3n, 3n],
+  );
+});
+
+test("overdrive lasts three enemy volleys and cannot boost gate hits or carry across waves", () => {
+  const g = new Game();
+  g.charges = 3;
+  g.volley();
+  assert.equal(g.charges, 3);
+  g.gates.push(new Gate(0, 8n));
+  g.x = 0.75;
+  g.volley();
+  assert.equal(g.gates[0].hits, 8n);
+  assert.equal(g.charges, 3);
+  g.x = 0.25;
+  g.spawn(true);
+  for (const amount of [10n, 10n, 10n, 8n]) {
+    const before = g.enemies[0].hp;
+    g.volley();
+    assert.equal(before - g.enemies[0].hp, amount);
+  }
+  g.charges = 3;
+  g.tick = 1799;
+  g.step();
+  assert.equal(g.charges, 0);
+});

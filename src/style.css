@@ -434,6 +434,7 @@ header {
   top: -2.25cqw;
   opacity: 0;
 }
+#cascade,
 #streak,
 #bonus,
 #victory {
@@ -524,4 +525,28 @@ main:has(footer:not([style])) #streak {
   #boss i {
     transition: none;
   }
+}
+
+#cascade {
+  opacity: 0;
+  left: 28%;
+  top: 53%;
+  color: #ffef99;
+  border-color: #ff902e;
+  background: #49212bee;
+  font-size: 4.2cqw;
+  font-style: italic;
+}
+#boost {
+  position: absolute;
+  top: 66%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 0.4cqw solid #ffac37;
+  background: #3c1f22ee;
+  border-radius: 4cqw;
+  font-size: 3.7cqw;
+  letter-spacing: 0.2cqw;
+  padding: 1cqw 3cqw;
+  color: #ffde74;
 }

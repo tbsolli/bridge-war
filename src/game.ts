@@ -40,7 +40,13 @@ export type Enemy = {
   hp: bigint;
   max: bigint;
   boss: boolean;
+  explosive: boolean;
 };
+export const overdrive = { charges: 3, divisor: 4n };
+export const blast = { tank: 1.35, rocket: 1.85, arc: 3 };
+function distanceSquared(a: Enemy, b: Enemy) {
+  return ((a.x - b.x) * 10) ** 2 + ((a.progress - b.progress) * 19) ** 2;
+}
 export class Gate {
   kind: number;
   cost: bigint;
@@ -74,7 +80,16 @@ export class Gate {
   }
 }
 export type Effect = (
-  type: "impact" | "hit" | "claim" | "loss" | "fire" | "pop",
+  type:
+    | "blast"
+    | "cascade"
+    | "arc"
+    | "impact"
+    | "hit"
+    | "claim"
+    | "loss"
+    | "fire"
+    | "pop",
   x: number,
   p: number,
   n: number,
@@ -85,6 +100,7 @@ export class Game {
   weapon: Weapon;
   volleyIndex = 0;
   special = false;
+  charges = 0;
   waveCoins = 0;
   constructor(profile = new Profile()) {
     this.profile = profile;
@@ -108,7 +124,7 @@ export class Game {
   gates: Gate[] = [];
   rules = difficulty(0);
   effect: Effect = () => {};
-  spawn(boss = false, offset = 0) {
+  spawn(boss = false, offset = 0, charged = false) {
     const d = this.rules,
       w = boss ? 1 : d.width,
       hp = boss ? d.bossHP : d.hp;
@@ -120,15 +136,19 @@ export class Game {
         hp,
         max: hp,
         boss,
+        explosive: charged && !boss && i === Math.floor(w / 2),
       });
   }
   schedule() {
     const t = this.tick / HZ;
     if (!Number.isInteger(t)) return;
-    if (t === 0) for (let j = 5; j > 0; j--) this.spawn(false, j * 0.054);
+    if (t === 0)
+      for (let j = 5; j > 0; j--)
+        this.spawn(false, j * 0.054, j === 3 || j === 2);
     if (t < 20 && (t % 2 === 0 || (t >= 6 && t < 16))) {
-      this.spawn();
-      this.spawn(false, -0.054);
+      const pair = t === 6 || t === 10 || t === 14;
+      this.spawn(false, 0, pair);
+      this.spawn(false, -0.054, pair);
     }
     if (t === 20) this.spawn(true);
     const kind = [0, 6, 12, 17].indexOf(t);
@@ -156,23 +176,82 @@ export class Game {
       }
       return;
     }
-    let damage = this.count + (this.special ? this.count / weapon.divisor : 0n);
-    for (const e of this.enemies) {
-      if (!damage) break;
-      const spent = damage < e.hp ? damage : e.hp;
-      damage -= spent;
-      e.hp -= spent;
-      if (e.hp) this.effect("impact", e.x, e.progress, e.boss ? 5 : 2);
-      if (!e.hp) {
-        this.kills++;
-        const earned = e.boss ? reward.boss : reward.regular;
-        this.waveCoins += earned;
-        this.profile.coins = Math.min(
-          Number.MAX_SAFE_INTEGER,
-          this.profile.coins + earned,
-        );
-        this.effect("hit", e.x, e.progress, e.boss ? 20 : 3);
+    const first = this.enemies.find((e) => e.hp > 0n);
+    if (!first) return;
+    const boosted = this.charges > 0;
+    if (boosted) this.charges--;
+    const pending: Enemy[] = [];
+    const hit = (target: Enemy, amount: bigint) => {
+      if (!target.hp) return;
+      target.hp = amount >= target.hp ? 0n : target.hp - amount;
+      if (target.hp) {
+        this.effect("impact", target.x, target.progress, target.boss ? 5 : 2);
+        return;
       }
+      this.kills++;
+      const earned = target.boss ? reward.boss : reward.regular;
+      this.waveCoins += earned;
+      this.profile.coins = Math.min(
+        Number.MAX_SAFE_INTEGER,
+        this.profile.coins + earned,
+      );
+      this.effect("hit", target.x, target.progress, target.boss ? 20 : 3);
+      if (target.explosive) pending.push(target);
+    };
+    // Dead targets are marked immediately so overlapping blasts never score twice.
+    const splash = (origin: Enemy, rocket: boolean) => {
+      const radius = rocket ? blast.rocket : blast.tank;
+      this.effect("blast", origin.x, origin.progress, radius);
+      for (const target of this.enemies) {
+        if (
+          !target.hp ||
+          target.boss ||
+          target === origin ||
+          distanceSquared(origin, target) > radius * radius
+        )
+          continue;
+        hit(
+          target,
+          rocket && !target.explosive ? (target.max + 1n) / 2n : target.hp,
+        );
+      }
+    };
+    const special = this.special ? this.weapon : "rifle";
+    if (special === "pulse") {
+      let closest: Enemy | undefined,
+        range = blast.arc ** 2;
+      for (const e of this.enemies) {
+        if (!e.explosive || !e.hp) continue;
+        const d = distanceSquared(first, e);
+        if (d <= range && (!closest || d < range)) {
+          range = d;
+          closest = e;
+        }
+      }
+      if (closest) {
+        this.effect("arc", closest.x, closest.progress, 1);
+        hit(closest, closest.hp);
+      }
+    }
+    if (special === "rocket") splash(first, true);
+    let damage = this.count + (this.special ? this.count / weapon.divisor : 0n);
+    if (boosted) damage += this.count / overdrive.divisor;
+    let processed = 0;
+    function resolve() {
+      while (processed < pending.length) splash(pending[processed++], false);
+    }
+    resolve();
+    for (const target of this.enemies) {
+      if (!damage) break;
+      if (!target.hp) continue;
+      const spent = damage < target.hp ? damage : target.hp;
+      hit(target, spent);
+      damage -= spent;
+      resolve();
+    }
+    if (processed >= 2) {
+      this.charges = overdrive.charges;
+      this.effect("cascade", pending[0].x, pending[0].progress, processed);
     }
   }
   step() {
@@ -250,6 +329,7 @@ export class Game {
     if (!this.count) this.failed = HZ;
     else if (++this.tick === WAVE) {
       this.count -= this.temporary;
+      this.charges = 0;
       this.temporary = 0n;
       this.bestMultiplier = 4n;
       this.waveCoins = this.tick = this.kills = 0;

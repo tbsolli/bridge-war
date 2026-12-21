@@ -23,3 +23,5 @@ The sound effects in src/feedback.ts are synthesized locally with Web Audio osci
 Keep inventory, prices and weapon modifiers in src/progression.ts. The pause menu and local persistence adapter live in src/armory.ts. The rocket, smoke trail, pulse effects, coin icon and weapon sounds are original procedural assets.
 
 Combat overlays and pooled coin animations live in src/feel.ts. The chord sequence, shockwave and overlays are original procedural work. Keep streaks cosmetic and respect reduced motion.
+
+Tank armor, blast rings, fireballs, pulse arcs and chain tones are original procedural assets. Damage is resolved in src/game.ts independently of visual sequencing. Chain reactions and cosmetic KO streaks are separate systems.

@@ -26,6 +26,8 @@ try {
   }
   await page.goto(process.env.GAME_URL ?? "http://localhost:5173/");
   await advance(100);
+  await advance(50);
+  assert.ok(await page.locator(".gate").isVisible());
   await page.screenshot({ path: "/tmp/entry.png" });
   const session = await page.context().newCDPSession(page);
   async function drag(end, left = false) {
@@ -97,6 +99,8 @@ try {
   await page.locator("#resume").tap();
   await advance(1000);
   assert.ok(await page.locator("#streak").isVisible());
+  assert.equal(await page.locator("#cascade").textContent(), "CHAIN ×2");
+  assert.match(await page.locator("#boost").textContent(), /25%/);
   await page.screenshot({ path: "/tmp/streak.png" });
   await advance(15700);
   await drag("touchCancel");
@@ -149,10 +153,25 @@ try {
     for (let i = 0; i < 60; i++) g.spawn(false, i / 60);
     scene.effect("fire", 0.25, 0, 40);
     scene.draw(0.1);
+    const crowd = scene.stats();
+    g.enemies.length = 0;
+    g.spawn(false, 0.5, true);
+    g.spawn(false, 0.446, true);
+    scene.draw(0.02);
+    const tanks = scene.stats().tanks;
+    g.weapon = "pulse";
+    g.volleyIndex = 4;
+    g.effect = scene.effect;
+    g.volley();
+    scene.draw(0.12);
+    const effects = scene.stats();
     c.remove();
-    return scene.stats();
+    return { ...crowd, tanks, bursts: effects.bursts, arcs: effects.arcs };
   });
   console.log(stats);
+  assert.equal(stats.tanks, 2);
+  assert.equal(stats.bursts, 2);
+  assert.ok(stats.arcs > 0);
   assert.equal(stats.units, 340);
   assert.ok(stats.bullets >= 40);
   assert.ok(stats.calls < 15);

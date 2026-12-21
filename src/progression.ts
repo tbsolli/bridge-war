@@ -5,7 +5,13 @@ export const weapons = {
 };
 function shotDescription(key: Weapon) {
   const { interval, divisor } = weapons[key];
-  return "Every " + interval + "th volley +" + 100 / Number(divisor) + "%";
+  return (
+    interval +
+    "th shot +" +
+    100 / Number(divisor) +
+    "% · " +
+    (key === "pulse" ? "Arc" : "Blast")
+  );
 }
 export const items = {
   squad: {

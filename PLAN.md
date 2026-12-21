@@ -114,3 +114,13 @@ Award one coin for a regular kill or 40 for a brute. Breaches earn nothing. Coin
 Prioritize the moment-to-moment feel of shooting, collecting gates and beating a brute. A streak begins displaying at five regular kills with gaps of at most one second of simulation time. The bar shows the remaining interval. Streaks are cosmetic and never change rewards, shots, damage or enemy timing. Gate bars show cumulative progress through both tiers. Claims report actual gains after caps and rounding.
 
 The build and 17 simulation tests passed. Chromium verified the +3 claim, the streak display, the ×2 claim from eight soldiers, the 40-coin brute victory and the purchase and reload path. The 340-unit test frame used nine draw calls. Check the mix, vibration, responsiveness and sustained frame rate on real phones.
+
+## Chain reactions
+
+The opening formation and the paired ranks at 6, 10 and 14 seconds each contain two orange explosive soldiers. A kill detonates the tank immediately. Breaches never detonate. Resolve adjacent explosions in queue order before assigning remaining damage, marking kills before splash to prevent duplicate rewards. Distances use a 10-unit deck width and 19-unit travel path.
+
+- Tanks eliminate regular enemies within 1.35 units. Bosses, the squad and gates ignore splash.
+- Before direct damage, a special pulse ignites the nearest tank within 3 units of the first target. A special rocket splashes other soldiers within 1.85 units of that target for half max HP rounded up and ignites tanks.
+- Two or more tank detonations in one volley refresh three overdrive charges. Each adds floor(count / 4) damage to a subsequent left volley with a target. Empty volleys and gate shots preserve charges. Clear charges on rollover and restart. KO streaks remain cosmetic.
+
+All 21 simulation tests and the build passed. Chromium verified the orange pair, CHAIN ×2, bonus indicator, pulse arcs and two blast rings, boss defeat, store, pause, touch cancellation, restart and update. The regular crowd benchmark remains nine draw calls for 340 units, separate from the effects check. Ten-wave switching runs retained 89 soldiers with standard gear and 95 with either fully upgraded loadout. Physical phone performance, sound and vibration remain unverified.

@@ -81,6 +81,12 @@ export function feedback() {
       [392, 494, 587, 784].forEach((freq, i) =>
         tone(freq, freq, 0.34, 0.075, 0.12 + i * 0.075),
       );
+    if (type === "blast") tone(136, 33, 0.22, 0.084, 0, "triangle");
+    if (type === "cascade") {
+      tone(205, 43, 0.31, 0.13, 0.075, "triangle");
+      tone(659, 988, 0.18, 0.047, 0.14);
+      if (preferences.vibration) navigator.vibrate?.(18);
+    }
     if (type === "loss") tone(175, 42, 0.22, 0.13);
     if (type === "pop") tone(550, 920, 0.11, 0.055);
     if (type === "claim")

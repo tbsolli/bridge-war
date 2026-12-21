@@ -35,3 +35,7 @@ Pause and tap **Update game**. A newer build starts a fresh run in the same tab.
 ## Armory
 
 Tap the gold coin counter or choose Armory while paused. Earn coins from kills and spend them on recruits, starting fire rate, the pulse rifle or the rocket launcher. Weapons unlock permanently and switching is free. Purchases and equipment changes activate at the next run, after defeat or a page reload. Progress is stored in the current browser on this device.
+
+## Chain reactions
+
+Look for orange helmets marked with an exclamation point. Take down a pair in one volley to power up your next three enemy volleys. Each gold diamond represents one remaining boosted volley. Gate shots preserve the boost. Special pulse shots can arc to a nearby tank, and rockets damage the group around the first target.
