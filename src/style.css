@@ -248,3 +248,47 @@ footer span {
 #count.boosted {
   color: #d7bfff;
 }
+#overlay {
+  padding-top: 53%;
+  background: linear-gradient(#07193370, #06172bdb 40%, #06172be8);
+  backdrop-filter: blur(3px);
+}
+#options {
+  font-size: 4cqw;
+  letter-spacing: 0.2cqw;
+  color: #ffe280;
+}
+#record {
+  margin: 3cqw 0 7cqw;
+}
+#options button {
+  margin: 2.4cqw auto;
+  width: 56%;
+  height: 12cqw;
+  background: #173b60;
+  border: 0.45cqw solid #5d85a6;
+  color: #d4e2f0;
+  border-radius: 3cqw;
+  font: inherit;
+  letter-spacing: inherit;
+}
+#options button:before,
+#options button:after {
+  display: none;
+}
+#options button[aria-pressed="true"] {
+  border-color: #48dffe;
+  color: #84f1ff;
+}
+#options #resume {
+  background: #ffce44;
+  color: #142746;
+  border-color: #ffed92;
+  margin-top: 6cqw;
+  box-shadow: 0 1cqw #be7623;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop {
+    animation: none;
+  }
+}

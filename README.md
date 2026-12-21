@@ -17,3 +17,7 @@ Use Node.js 24 and a WebGL 2 browser.
 - Build the static site with `npm run build`. Deploy the contents of `dist/` under /bridge-war/.
 
 See [PLAN.md](PLAN.md) for the gameplay rules and balance checks.
+
+## Controls and feedback
+
+Touch the bridge to enable synthesized sound, then drag to switch lanes. Pause to see your best wave or toggle sound and vibration. The browser stores these settings and your record locally. Vibration depends on device support. Reduced-motion mode disables camera shake and gate pops.

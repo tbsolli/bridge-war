@@ -1,0 +1,88 @@
+import type { Effect } from "./game.ts";
+
+export function feedback() {
+  let audio: AudioContext | undefined;
+  let lastHit = -1;
+  const preferences = { sound: true, vibration: true };
+  type Setting = keyof typeof preferences;
+
+  function enable() {
+    if (!preferences.sound || !window.AudioContext) return;
+    try {
+      audio ??= new AudioContext();
+      if (audio.state === "suspended") void audio.resume().catch(() => {});
+    } catch {
+      preferences.sound = false;
+    }
+  }
+  for (const key of Object.keys(preferences) as Setting[]) {
+    const button = document.getElementById(key)!;
+    try {
+      preferences[key] = localStorage.getItem("bridge." + key) !== "off";
+    } catch {}
+    function update() {
+      button.setAttribute("aria-pressed", String(preferences[key]));
+      button.textContent =
+        key.toUpperCase() + "  " + (preferences[key] ? "ON" : "OFF");
+    }
+    update();
+    button.onclick = () => {
+      preferences[key] = !preferences[key];
+      try {
+        localStorage.setItem("bridge." + key, preferences[key] ? "on" : "off");
+      } catch {}
+      update();
+      if (key === "sound") {
+        enable();
+        tone(520, 760, 0.1, 0.06);
+      } else if (preferences.vibration) navigator.vibrate?.(20);
+    };
+  }
+  function tone(
+    start: number,
+    end: number,
+    length: number,
+    volume: number,
+    delay = 0,
+    wave: OscillatorType = "sine",
+  ) {
+    if (!preferences.sound || audio?.state !== "running") return;
+    const t = audio.currentTime + delay,
+      o = audio.createOscillator(),
+      g = audio.createGain();
+    o.type = wave;
+    o.frequency.setValueAtTime(start, t);
+    o.frequency.exponentialRampToValueAtTime(end, t + length);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(volume, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    o.connect(g).connect(audio.destination);
+    o.start(t);
+    o.stop(t + length);
+  }
+  const play: Effect = (type, _x, _p, n) => {
+    const heavy = type === "hit" && n >= 20;
+    if (type === "fire") tone(315, 48, 0.086, 0.069, 0, "triangle");
+    if (
+      type === "hit" &&
+      (heavy || (audio && audio.currentTime - lastHit > 0.065))
+    ) {
+      lastHit = audio?.currentTime ?? -1;
+      tone(
+        heavy ? 145 : 235,
+        36,
+        heavy ? 0.48 : 0.115,
+        heavy ? 0.24 : 0.055,
+        0,
+        "triangle",
+      );
+    }
+    if (type === "loss") tone(175, 42, 0.22, 0.13);
+    if (type === "pop") tone(550, 920, 0.11, 0.055);
+    if (type === "claim")
+      [523, 659, 784].forEach((f, i) => tone(f, f, 0.19, 0.066, i * 0.065));
+    if (preferences.vibration && (heavy || type === "claim" || type === "loss"))
+      navigator.vibrate?.(heavy ? 40 : type === "loss" ? 23 : 12);
+  };
+  return { enable, play };
+}

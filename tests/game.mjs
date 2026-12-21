@@ -192,3 +192,15 @@ test("boss HP tracks benchmark DPS while two dense ranks leave gate time", () =>
     assert.ok(hp * BigInt(2 * width) * 4n <= 3n * dps);
   }
 });
+
+test("visual and audio event consumption leaves simulation unchanged", () => {
+  const silent = new Game(),
+    withFeedback = new Game();
+  const events = new Set();
+  withFeedback.effect = (type) => events.add(type);
+  run(silent, 1800);
+  run(withFeedback, 1800);
+  assert.ok(events.has("impact") && events.has("fire") && events.has("hit"));
+  withFeedback.effect = silent.effect;
+  assert.deepEqual(withFeedback, silent);
+});

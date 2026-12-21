@@ -17,3 +17,5 @@ Read [PLAN.md](PLAN.md) before changing gameplay. It defines the rules and miles
 Use Node 24 and npm. Run `npm ci` to install the locked dependencies and `npm run dev` for the Vite server. Use a WebGL 2 browser. Run `npm run build` for the TypeScript check and production bundle, and `npm test` for simulation tests. With the dev server on port 5173 and Chromium installed at /usr/bin/chromium, run `npm run browser` for touch, restart and draw-call checks.
 
 The game rules live in src/game.ts. Browser input and the HUD live in src/main.ts. All geometry, shaders and effects are original procedural work in src/view.ts. The HUD uses CSS and inline SVG. No external art, fonts or audio are required.
+
+The sound effects in src/feedback.ts are synthesized locally with Web Audio oscillators. The animated boots, brute armor, muzzle flashes, bridge details and water shader are original procedural additions. The browser test uses Playwright's virtual clock. Set GAME_URL to test on a different local Vite port.

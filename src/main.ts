@@ -1,3 +1,4 @@
+import { feedback } from "./feedback.ts";
 import { Game, Gate, clamp, HZ, WAVE } from "./game.ts";
 import { view } from "./view.ts";
 
@@ -7,6 +8,16 @@ const main = el("main"),
   overlay = el("#overlay");
 const game = new Game(),
   scene = view(document.querySelector("canvas")!, game);
+const fx = feedback(),
+  reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const options = el("#options"),
+  message = el("#message"),
+  record = el("#record");
+let best = 1;
+try {
+  best = Math.max(1, Number(localStorage.getItem("bridge.best")) || 1);
+} catch {}
+el("#resume").onclick = () => setPaused(false);
 const labels = new Map<Gate, HTMLElement>();
 const count = el("#count"),
   level = el("#level"),
@@ -28,6 +39,7 @@ function cancel() {
 function setPaused(value: boolean) {
   cancel();
   paused = value;
+  if (!value) fx.enable();
   pause.classList.toggle("play", paused);
   pause.setAttribute("aria-label", paused ? "Resume" : "Pause");
   last = performance.now();
@@ -45,6 +57,7 @@ main.onpointerdown = (e) => {
     pause.contains(e.target as Node)
   )
     return;
+  fx.enable();
   main.setPointerCapture((pointer = e.pointerId));
   lastX = e.clientX;
   hint.style.opacity = "0";
@@ -64,6 +77,19 @@ main.onpointerup =
     };
 game.effect = (type, x, p, n) => {
   scene.effect(type, x, p, n);
+  fx.play(type, x, p, n);
+  if (!reduced.matches && (type === "loss" || (type === "hit" && n >= 20))) {
+    main.animate(
+      [
+        { transform: "translate(0,0)" },
+        { transform: "translate(-.65%,.35%)" },
+        { transform: "translate(.48%,-.3%)" },
+        { transform: "translate(-.24%,.12%)" },
+        { transform: "none" },
+      ],
+      170,
+    );
+  }
   if (type === "pop") {
     const node = labels.get(game.gates[0]);
     node?.classList.remove("pop");
@@ -128,7 +154,8 @@ function hud() {
     boss.querySelector("i")!.style.transform = "scaleX(1)";
   }
   if (brute) {
-    const pt = scene.project(0.25, brute.progress, 4.8);
+    const pt = scene.project(0.25, brute.progress, 5.5);
+    if (pt.y < 14) pt.x = 68;
     boss.style.left = pt.x + "%";
     boss.style.top = Math.max(14, pt.y) + "%";
     label(boss.querySelector("b")!, String(brute.hp));
@@ -145,7 +172,15 @@ function hud() {
         : "",
   );
   overlay.hidden = !paused && !game.failed;
-  label(overlay, paused ? "PAUSED" : "SQUAD DOWN");
+  if (game.wave > best) {
+    best = game.wave;
+    try {
+      localStorage.setItem("bridge.best", String(best));
+    } catch {}
+  }
+  options.hidden = !paused;
+  if (paused) label(record, "BEST WAVE  " + best);
+  label(message, paused ? "PAUSED" : "SQUAD DOWN");
   if (game.failed) cancel();
   if (game.tick > 5 * HZ) hint.style.opacity = "0";
 }

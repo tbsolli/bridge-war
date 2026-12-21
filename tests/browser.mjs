@@ -14,60 +14,74 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error") console.error(m.text());
   });
-  await page.goto("http://localhost:5173/");
-  await page.waitForSelector(".gate", { timeout: 8000 });
+  const epoch = new Date("2025-01-01T00:00:00Z");
+  await page.clock.install({ time: epoch });
+  await page.clock.pauseAt(new Date(epoch.getTime() + 1000));
+  async function advance(ms) {
+    while (ms > 0) {
+      const chunk = Math.min(200, ms);
+      await page.clock.fastForward(chunk);
+      ms -= chunk;
+    }
+  }
+  await page.goto(process.env.GAME_URL ?? "http://localhost:5173/");
+  await advance(100);
   const session = await page.context().newCDPSession(page);
   async function drag(end) {
     for (const [type, x] of [
       ["touchStart", 60],
       ["touchMove", 310],
       [end, 0],
-    ])
+    ]) {
+      if (type === "touchCancel") {
+        await page.waitForTimeout(200);
+        await advance(50);
+      }
       await session.send("Input.dispatchTouchEvent", {
         type,
         touchPoints: x ? [{ x, y: 480 }] : [],
       });
+    }
   }
-  await drag("touchCancel");
-  await page.waitForFunction(
-    () => document.querySelector(".gate b")?.textContent === "+3",
-    null,
-    { timeout: 15000 },
-  );
 
+  await drag("touchCancel");
+  await advance(2400);
+
+  assert.equal(await page.locator(".gate b").textContent(), "+3");
   await page.setViewportSize({ width: 360, height: 600 });
   const b = await page.locator("canvas").boundingBox();
   assert.ok(Math.abs(b.width / b.height - 9 / 16) < 0.001);
-  await page.waitForFunction(
-    () => document.querySelector("#count").textContent === "11",
+  await advance(1300);
+  assert.equal(await page.locator("#count").textContent(), "11");
+  await advance(1500);
+  assert.ok(await page.locator("#overlay").isVisible());
+  await advance(1100);
+  assert.equal(await page.locator("#count").textContent(), "8");
+  await page.locator("header button").tap();
+  await page.locator("#sound").tap();
+  assert.equal(
+    await page.locator("#sound").getAttribute("aria-pressed"),
+    "false",
   );
-  await page.waitForSelector("#overlay:not([hidden])");
-  await page.waitForFunction(
-    () => document.querySelector("#count").textContent === "8",
+  await page.locator("#vibration").tap();
+  assert.equal(
+    await page.locator("#vibration").getAttribute("aria-pressed"),
+    "false",
   );
-  await page.locator("button").tap();
+  await page.screenshot({ path: "/tmp/paused.png" });
   const time = await page.locator("#clock").textContent();
-  await page.waitForTimeout(1100);
+  await advance(1100);
   assert.equal(await page.locator("#clock").textContent(), time);
   const additive = await page
     .locator(".gate")
     .first()
     .evaluate((node) => getComputedStyle(node).borderColor);
-  // Jump to the multiplier spawn in this isolated page without waiting through a wave.
-  await page.evaluate(async () => {
-    const { Game } = await import("/src/game.ts");
-    const step = Game.prototype.step;
-    Game.prototype.step = function () {
-      Game.prototype.step = step;
-      this.tick = 17 * 60;
-      this.gates.length = 0;
-      this.x = this.target = 0.75;
-      step.call(this);
-    };
-  });
-  await page.locator("button").tap();
+  await page.locator("#resume").tap();
+  await advance(16700);
+  await drag("touchCancel");
   const multi = page.locator(".gate.multiplier");
-  await multi.waitFor();
+  await advance(3100);
+
   assert.notEqual(
     await multi.evaluate((node) => getComputedStyle(node).borderColor),
     additive,
@@ -76,10 +90,11 @@ try {
     await multi.evaluate((node) => getComputedStyle(node, "::before").content),
     /THIS WAVE/,
   );
-  await page.waitForFunction(
-    () => document.querySelector(".gate.multiplier b")?.textContent === "×2",
-  );
-  await page.locator("button").tap();
+  assert.equal(await multi.locator("b").textContent(), "×2");
+  await advance(1200);
+  assert.equal(await page.locator("#boss b").textContent(), "321");
+  await page.screenshot({ path: "/tmp/brute.png" });
+  await page.locator("header button").tap();
   const stats = await page.evaluate(async () => {
     const { Game } = await import("/src/game.ts"),
       { view } = await import("/src/view.ts");

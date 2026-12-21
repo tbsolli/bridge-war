@@ -73,7 +73,7 @@ export class Gate {
   }
 }
 export type Effect = (
-  type: "hit" | "claim" | "loss" | "fire" | "pop",
+  type: "impact" | "hit" | "claim" | "loss" | "fire" | "pop",
   x: number,
   p: number,
   n: number,
@@ -144,6 +144,7 @@ export class Game {
       const spent = damage < e.hp ? damage : e.hp;
       damage -= spent;
       e.hp -= spent;
+      if (e.hp) this.effect("impact", e.x, e.progress, e.boss ? 5 : 2);
       if (!e.hp) {
         this.kills++;
         this.effect("hit", e.x, e.progress, e.boss ? 20 : 3);
