@@ -73,7 +73,7 @@ test("all tiers and last tick charge before crossing losses", () => {
       g.distance = 1;
       g.x = g.target = 0.5;
       const gate = new Gate(kind, 8n);
-      gate.age = 359;
+      gate.age = 359.5;
       gate.hits = BigInt(Math.max(0, tier * 32 - 8));
       g.gates.push(gate);
       g.spawn(false, 1);
@@ -83,14 +83,14 @@ test("all tiers and last tick charge before crossing losses", () => {
     }
   }
   const g = new Game();
-  run(g, 204);
+  run(g, 240);
   assert.equal(g.count, 8n);
   assert.equal(g.gates.length, 0);
 });
 test("opening gate reachable, boss and rollover", () => {
   const g = new Game();
   g.target = 0.75;
-  run(g, 204);
+  run(g, 240);
   assert.equal(g.count, 11n);
   g.count = 100n;
   g.target = 0.25;
@@ -110,9 +110,9 @@ test("opening gate reachable, boss and rollover", () => {
   while (g.wave === 1 && !g.failed) g.step();
   assert.equal(g.wave, 2);
   assert.deepEqual(difficulty(4), {
-    hp: 17n,
+    hp: 29n,
     width: 7,
-    bossHP: 4455n,
+    bossHP: 7968n,
   });
 });
 test("fixed strategy replays match across frame grouping", () => {
@@ -135,13 +135,13 @@ test("fixed strategy replays match across frame grouping", () => {
     const result = replay(1);
     console.log(strategy, result);
     assert.deepEqual(result, replay(2));
-    if (strategy === "switch") assert.equal(result[0], 6);
+    if (strategy === "switch") assert.equal(result[0], 3);
     else assert.equal(result[0], 1);
   }
 });
 test("sweeping across the divider during contact claims only once", () => {
   const g = new Game();
-  run(g, 196);
+  run(g, 229);
   g.x = 0.49;
   g.target = 0.75;
   g.step();
@@ -152,7 +152,7 @@ test("sweeping across the divider during contact claims only once", () => {
 
 function claimMultiplier(g, tier) {
   const gate = new Gate(3, g.count, undefined, g.gateX);
-  gate.age = 359;
+  gate.age = 359.5;
   gate.charge(gate.cost * BigInt(tier));
   g.x = g.target = g.gateX;
   g.fire = 0;
@@ -203,9 +203,9 @@ test("boss pressure and dense rank budgets scale with wave", () => {
   for (let wave = 1; wave <= 100; wave++) {
     const dps = expectedDps(wave);
     const { bossHP, hp, width } = difficulty(wave - 1);
-    const budget = 321n * dps * BigInt(Math.min(565, 100 + 46 * (wave - 1)));
+    const budget = 321n * dps * BigInt(Math.min(850, 100 + 102 * (wave - 1)));
     assert.ok(bossHP * 7000n >= budget && (bossHP - 1n) * 7000n < budget);
-    assert.ok(hp * BigInt(2 * width) * 10n <= 11n * dps);
+    assert.ok(hp * BigInt(2 * width) * 20n <= 29n * dps);
   }
 });
 
@@ -308,7 +308,7 @@ test("fully upgraded runs stay within the additive and multiplier budgets", () =
       assert.ok(g.count <= 2n * BigInt(11 + 9 * g.wave));
       assert.ok(g.rate <= 10);
     }
-    assert.equal(g.wave, weapon === "pulse" ? 7 : 6);
+    assert.equal(g.wave, 4);
     console.log(weapon, g.count, g.rate);
   }
 });
@@ -333,7 +333,7 @@ test("reward callouts report actual rounded gains and capped fire rate", () => {
   claimMultiplier(g, 1);
   g.rate = 9.5;
   const gate = new Gate(2, g.count);
-  gate.age = 359;
+  gate.age = 359.5;
   gate.charge(gate.cost * 2n);
   g.gates.push(gate);
   g.step();
@@ -448,7 +448,7 @@ test("mirrored sweep charges once and the divider targets right-hand enemies", (
   g.step();
   assert.equal(g.gates[0].hits, 0n);
   assert.equal(g.kills, 2);
-  run(g, 195);
+  run(g, 228);
   g.x = 0.51;
   g.target = 0.25;
   g.step();
@@ -492,7 +492,7 @@ test("gold gates switch the whole squad, scale cadence and restore the starting 
       const gate = g.gates[0];
       assert.equal(gate.weapon, offer);
       gate.charge(gate.cost * BigInt(tier));
-      gate.age = 359;
+      gate.age = 359.5;
       g.x = g.target = g.gateX;
       g.fire = 0;
       g.step();
@@ -517,7 +517,7 @@ test("missing a weapon gate leaves the kit unchanged and wave two offers rockets
   const g = new Game();
   g.distance = 14;
   g.step();
-  g.gates[0].age = 359;
+  g.gates[0].age = 359.5;
   g.step();
   assert.equal(g.weapon, "rifle");
   g.distance = LENGTH - 0.01;
@@ -572,7 +572,7 @@ test("mixed lanes target the nearest object, but collect by position", () => {
   g.volley();
   assert.equal(weapon.hits, weapon.cost * 2n);
   assert.equal(g.kills, 10);
-  weapon.age = 359;
+  weapon.age = 359.5;
   g.step();
   assert.equal(g.weapon, "pulse");
   assert.equal(g.gates[0], large);
@@ -720,7 +720,7 @@ test("gate pickups build combo and unlock the existing ION kit without jumping",
   g.x = g.target = 0.75;
   for (let i = 0; i < 3; i++) {
     const gate = new Gate(0, g.count);
-    gate.age = 359;
+    gate.age = 359.5;
     g.gates.push(gate);
     g.step();
   }
@@ -860,7 +860,7 @@ test("HQ critical hits are deterministic, gold gates boost the chosen weapon for
   g.step();
   const gate = g.gates[0];
   assert.equal(gate.weapon, "laser");
-  gate.age = 359;
+  gate.age = 359.5;
   gate.charge(gate.cost * 2n);
   g.x = g.target = gate.x;
   g.step();
@@ -903,7 +903,7 @@ test("HQ loadouts replay until defeat identically with different presentation ra
     }
     const result = replay(1);
     assert.deepEqual(replay(2), result);
-    assert.equal(result[0], { minigun: 9, laser: 8, tesla: 6 }[id]);
+    assert.equal(result[0], { minigun: 4, laser: 5, tesla: 4 }[id]);
     console.log(id, result[0], result[2]);
   }
 });
@@ -925,14 +925,44 @@ test("boss escorts have two armored guards and each breach only costs two once",
   g.step();
   assert.equal(g.count, 4n);
 });
-test("reinforcements flank the brute and intensify in sector three", () => {
+test("raids attack opposite the main ranks with guards during build and later peaks", () => {
+  for (const wave of [1, 2, 3])
+    for (const mirror of [false, true]) {
+      const director = new StageCrescendoDirector(wave);
+      assert.deepEqual(director.flankDistances, [29, 51, 79, 87]);
+      for (const at of director.flankDistances) {
+        const g = new Game(new Profile(), mirror);
+        g.director = director;
+        g.rows = director.rows();
+        g.rules = director.combat;
+        g.distance = at;
+        g.schedule();
+        const flank = g.enemies.filter((e) => e.x < 0.5 !== g.enemyX < 0.5);
+        assert.equal(flank.length, 2 * g.rules.width);
+        assert.equal(
+          flank.filter((e) => e.armored).length,
+          at < bossAt || wave >= 2 ? 2 : 0,
+        );
+      }
+    }
+});
+test("slower sectors give time to react without slowing controls or auto-fire", () => {
+  for (const [wave, ticks] of [
+    [1, 2144],
+    [5, 1614],
+  ]) {
+    const director = new StageCrescendoDirector(wave);
+    let distance = 0;
+    for (let i = 0; i < ticks - 1; i++)
+      distance += director.sample(distance).speed / 60;
+    assert.ok(distance < LENGTH);
+    assert.ok(distance + director.sample(distance).speed / 60 >= LENGTH);
+  }
   const g = new Game();
-  assert.deepEqual(g.flanks, [79]);
-  assert.deepEqual(new StageCrescendoDirector(3).flankDistances, [79, 87]);
-  g.distance = 79;
-  g.schedule();
-  assert.equal(g.enemies.length, 10);
-  assert.ok(g.enemies.every((e) => e.x < 0.5 !== g.enemyX < 0.5));
+  g.target = 0.75;
+  run(g, 6);
+  assert.ok(g.x > 0.5);
+  assert.equal(g.rate, 4);
 });
 test("Overclock blocks infantry but only halves brute pressure", () => {
   for (const shield of [0, 60]) {

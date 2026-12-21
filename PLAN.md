@@ -17,12 +17,12 @@ A gold gate equips the entire squad until wave end. A service rifle squad sees p
 
 ## Distance and tension
 
-StageCrescendoDirector is pure. Index sectors from 1, sample normalized progress from local distance divided by 120, and advance by speed / 60 each active tick. The simulation clock only paces actions and effects. Pause on backgrounding. Cross each spawn marker exactly once. Base speed starts at 3.5 and density at 1. Both compound by 10% up to 4.66 and 1.34. The first 15% stays below the last peak. Cycle Rain-slick Slate, Amber Foundry, Ultraviolet Transit and Dawn Rooftop.
+StageCrescendoDirector is pure. Index sectors from 1, sample normalized progress from local distance divided by 120, and advance by speed / 60 each active tick. The simulation clock only paces actions and effects. Pause on backgrounding. Cross each spawn marker exactly once. Base speed starts at 2.98 and density at 1. Both compound by 10% up to 3.96 and 1.34. The first 15% stays below the last peak. Cycle Rain-slick Slate, Amber Foundry, Ultraviolet Transit and Dawn Rooftop.
 
 | Distance | Phase | Pattern |
 | --- | --- | --- |
-| 0–78 | Build | Speed climbs to 118%. Ground shards start at 17. Five advanced ranks plus pairs at 0, 7, 14 and then from 18 to below 71 every 4.6 / density units. Every fourth pair starting with pair five carries explosive tanks. Starting with pair eight, two armored guards join the leading rank every fourth pair in sector one, every third in sectors two and three and every second thereafter. A pair with guards escorts the brute at 74. |
-| 78–110.4 | Peak | Climb to 130%. Brute at 78. A pair attacks the opposite lane at 79 and another at 87 from sector three onward. These pairs include two guards from sector two. Alternate shard lines from 81. Overclock available. |
+| 0–78 | Build | Speed climbs to 118%. Ground shards start at 17. Five advanced ranks plus pairs at 0, 7, 14 and then from 18 to below 71 every 4.6 / density units. Every fourth pair starting with pair five carries explosive tanks. From pair four, two guards join every other front rank in sectors one through three and every front rank thereafter. Extra pairs with guards attack the opposite lane at 29 and 51. A pair with guards escorts the brute at 74. |
+| 78–110.4 | Peak | Climb to 130%. Brute at 78. A pair attacks the opposite lane at 79 and another at 87 in every sector. These pairs include two guards from sector two. Alternate shard lines from 81. Overclock available. |
 | 110.4–120 | Breather | Clear runway. Smoothly ease to 96%. Three bonus pickups worth five coins each. Choose the illuminated portal by lane. |
 
 Upgrade gates travel 20 units. Spawn small, large, rate and multiplier at distances 0, 22, 44 and 66. The first starts 40% down the route. The weapon starts one third down at 14. Carry permanent units, fire rate, run mods and unused charge through the Sector Firewall. Expire temporary soldiers and borrowed weapons. Defeat at zero resets the run after 60 ticks.
@@ -68,14 +68,14 @@ Batch damage and gate hits mathematically. Never allocate one projectile or run 
 
 ## Difficulty
 
-For wave N let k = N − 1. Estimate pre-multiplier DPS D = (8 + 6N) × min(10, 4 + N). This assumes tier 1 on both additive gates and the fire-rate gate each wave, with no losses. The benchmark is independent of actual upgrades. Boss pressure rises by 46 percentage points per wave up to 565%. Scale the HP budget of a pair of dense ranks by I, the baseline interval in milliseconds, equal to floor(1000 × min(1, 4.6 / (baseline speed × baseline density))). This limits baseline damage demand to 110% of benchmark DPS before armor, reinforcements and the intra-sector climb. Use chain reactions and weapon specials to recover firing time. Keep gate distances fixed.
+For wave N let k = N − 1. Estimate pre-multiplier DPS D = (8 + 6N) × min(10, 4 + N). This assumes tier 1 on both additive gates and the fire-rate gate each wave, with no losses. The benchmark is independent of actual upgrades. Boss pressure rises by 102 percentage points per wave up to 850%. Scale the HP budget of a pair of dense ranks by I, the baseline interval in milliseconds, equal to floor(1000 × min(1, 4.6 / (baseline speed × baseline density))). This limits baseline damage demand to 145% of benchmark DPS before armor, reinforcements and the intra-sector climb. Use chain reactions and weapon specials to recover firing time. Keep gate distances fixed.
 
 | Parameter | Rule | Wave 1 | Wave 5 |
 | --- | --- | --- | --- |
 | Reds per row | min(12, 5 + floor(k/2)) | 5 | 7 |
-| HP per red | min(ceil(4 × 1.5^k), floor(D × I × min(110,80+4k) / (200000 × row width))) | 4 | 17 |
+| HP per red | min((k + 2)², floor(D × I × min(145,100+10k) / (200000 × row width))) | 4 | 29 |
 | Regular travel distance | 19 | 19 | 19 |
-| Brute HP | ceil(321 × D × min(565,100+46k) / 7000) | 321 | 4455 |
+| Brute HP | ceil(321 × D × min(850,100+102k) / 7000) | 321 | 7968 |
 | Brute travel distance | 31 | 31 | 31 |
 
 Spread each row across the enemy lane. Resolve crossings on the first tick that reaches the line. Track breaches, gate tiers, squad size and brute kill time by wave. Compare staying left, staying right and alternating lanes. Tune for a survivable first wave with deliberate switching and increasing pressure in later waves. Check for runaway multiplier growth over extended runs.
@@ -184,3 +184,9 @@ All 43 simulation tests and the production build passed. Ten-sector maximum-rank
 ## Armored reinforcements and boss pressure
 
 All 46 simulation tests and the production build passed. The fixed lane-switch strategy without Overclock previously cleared 20 sectors with each rank-five HQ weapon and no recruit or rate upgrades. It now falls in sector 9 with minigun, 8 with laser and 6 with lightning. A timed starter run cleared sector one with 14 soldiers. Chromium passed touch, pause, restart, purchase and update checks. The stress scene included 30 guards among 340 units plus 80 bullets in 10 draw calls. Physical phone performance remains unverified.
+
+## Slower travel and earlier two-lane attacks
+
+Sector one lasts 2,144 ticks (35.7 seconds), up from 1,826. Sector five takes 1,614 ticks (26.9 seconds). Movement, firing cadence, gate costs and shield duration stay unchanged. With the same gate-first switching script and no Overclock, the starter now falls in sector 3. Rank-five minigun, laser and lightning fall in sectors 4, 5 and 4 respectively. These are replay comparisons, not limits on player progression.
+
+The build and 47 simulation tests passed, including mirrored attacks, gate timing and deterministic replay. Chromium touch emulation cleared sector one, selected a portal and passed the pause, restart, update and persistence checks. The 340-unit stress scene used 10 draw calls. Physical phone playability and sustained FPS remain unverified.

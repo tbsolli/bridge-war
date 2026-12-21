@@ -147,7 +147,6 @@ export class Game {
     return this.stage.tension;
   }
   rows = this.director.rows();
-  flanks = this.director.flankDistances;
   lines: ReturnType<StageCrescendoDirector["shardLines"]>;
   shards: { at: number; x: number }[] = [];
   journal = startSector(1, readSave(null));
@@ -361,10 +360,10 @@ export class Game {
       this.spawn(false, -0.054);
     }
     if (due(bossAt)) this.spawn(true);
-    for (const at of this.flanks)
+    for (const at of this.director.flankDistances)
       if (due(at)) {
-        const side = 1 - this.sideAt(bossAt);
-        this.spawn(false, 0, false, side, this.wave >= 2);
+        const side = 1 - this.sideAt(at);
+        this.spawn(false, 0, false, side, at < bossAt || this.wave >= 2);
         this.spawn(false, -0.054, false, side);
       }
     const kind = gateBeats.findIndex(due);
@@ -688,7 +687,6 @@ export class Game {
       this.journal = startSector(this.wave, this.journal.save);
       this.distance = 0;
       this.rows = this.director.rows();
-      this.flanks = this.director.flankDistances;
       this.lines = this.director.shardLines(this.mirrored);
       this.rules = this.director.combat;
       this.effect("finish", 0.5, 1, this.wave, mods[choice].name);

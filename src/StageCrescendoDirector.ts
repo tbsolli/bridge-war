@@ -5,7 +5,7 @@ export const runner = Object.freeze({
   horizontalSpeed: 2.94,
   switchCooldown: 0.1,
 });
-export const caps = { speed: 4.66, density: 1.34 } as const;
+export const caps = { speed: 3.96, density: 1.34 } as const;
 const smooth = (v: number) => v * v * (3 - 2 * v);
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 const buildEnd = 0.65,
@@ -46,17 +46,14 @@ function combatBudget(k: number, speed: number, density: number) {
     1000 * Math.min(1, rowSpacing / (density * speed)),
   );
   const sustainableHP =
-    (dps * BigInt(Math.min(110, 80 + 4 * k) * intervalMs)) /
+    (dps * BigInt(Math.min(145, 100 + 10 * k) * intervalMs)) /
     BigInt(200000 * width);
-  const redHP =
-    k >= 12
-      ? sustainableHP
-      : (4n * 3n ** BigInt(k) + 2n ** BigInt(k) - 1n) / 2n ** BigInt(k);
+  const redHP = (BigInt(k) + 2n) ** 2n;
   return {
     width,
     hp: redHP < sustainableHP ? redHP : sustainableHP,
     bossHP:
-      (321n * dps * BigInt(Math.min(565, 100 + 46 * k)) + base * 100n - 1n) /
+      (321n * dps * BigInt(Math.min(850, 100 + 102 * k)) + base * 100n - 1n) /
       (base * 100n),
   };
 }
@@ -70,7 +67,7 @@ export class StageCrescendoDirector {
       throw new RangeError("Stages start at 1");
     this.stageIndex = stageIndex;
     const growth = 1.1 ** (stageIndex - 1);
-    this.baselineSpeed = Math.min(caps.speed, 3.5 * growth);
+    this.baselineSpeed = Math.min(caps.speed, 2.98 * growth);
     this.baselineDensity = Math.min(caps.density, growth);
   }
   get combat() {
@@ -113,12 +110,10 @@ export class StageCrescendoDirector {
   }
   // Armored vanguards face the squad after the opening gates.
   armoredRow(index: number) {
-    const stride = this.stageIndex < 2 ? 4 : this.stageIndex < 4 ? 3 : 2;
-    return index >= 7 && (index - 7) % stride === 0;
+    const stride = this.stageIndex <= 3 ? 2 : 1;
+    return index >= 3 && (index - 3) % stride === 0;
   }
-  get flankDistances() {
-    return this.stageIndex < 3 ? [bossAt + 1] : [bossAt + 1, bossAt + 9];
-  }
+  readonly flankDistances = [29, 51, bossAt + 1, bossAt + 9] as const;
   shardLines(mirrored = false) {
     return [17, 33, 49, 63, 81, 91, 100, 108].map((at, i) => ({
       at,

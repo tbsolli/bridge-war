@@ -67,7 +67,7 @@ try {
   await page.setViewportSize({ width: 360, height: 600 });
   const b = await page.locator("canvas").boundingBox();
   assert.ok(Math.abs(b.width / b.height - 9 / 16) < 0.001);
-  await advance(870);
+  await advance(1500);
   assert.equal(await page.locator("#bonus").textContent(), "+3 SOLDIERS");
   assert.equal(await page.locator("#count").textContent(), "11");
   await advance(1500);
@@ -138,14 +138,18 @@ try {
   await travel(27.45);
   await drag("touchCancel");
   assert.match(await page.locator("#equipped").textContent(), /PULSE/);
-  await travel(31.85);
+  await travel(29.3);
   await drag("touchCancel", true);
 
-  await travel(36.3);
+  await travel(34.1);
   await drag("touchCancel");
-  await travel(42.1);
+  await travel(44.2);
   await drag("touchCancel", true);
   await travel(64.1);
+  await drag("touchCancel");
+  await travel(66);
+  await drag("touchCancel", true);
+  await travel(68.5);
   await drag("touchCancel");
   await travel(75);
   assert.equal(await page.locator("#boss b").textContent(), "321");
@@ -179,7 +183,7 @@ try {
     /Mag-Coil.*Capacitor/s,
   );
   await page.screenshot({ path: "/tmp/breather.png" });
-  await advance(2250);
+  await advance(2700);
   assert.match(await debug.textContent(), /stageIndex 2 · build/);
   assert.match(await debug.textContent(), /Capacitor/);
   assert.equal(
