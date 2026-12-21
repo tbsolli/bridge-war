@@ -1,0 +1,166 @@
+import { Game, Gate, clamp, HZ, WAVE } from "./game.ts";
+import { view } from "./view.ts";
+
+const el = (s: string) => document.querySelector<HTMLElement>(s)!;
+const main = el("main"),
+  pause = el("button"),
+  overlay = el("#overlay");
+const game = new Game(),
+  scene = view(document.querySelector("canvas")!, game);
+const labels = new Map<Gate, HTMLElement>();
+const count = el("#count"),
+  level = el("#level"),
+  clock = el("#clock"),
+  bar = el("#wave i");
+const boss = el("#boss"),
+  notice = el("#notice"),
+  hint = el("footer");
+let pointer: number | undefined,
+  lastX = 0,
+  paused = false,
+  last = performance.now(),
+  debt = 0;
+const deckWidth = (scene.project(1, 1).x - scene.project(0, 1).x) / 100;
+function cancel() {
+  pointer = undefined;
+  game.target = game.x;
+}
+function setPaused(value: boolean) {
+  cancel();
+  paused = value;
+  pause.classList.toggle("play", paused);
+  pause.setAttribute("aria-label", paused ? "Resume" : "Pause");
+  last = performance.now();
+  hud();
+}
+pause.onclick = () => setPaused(!paused);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) setPaused(true);
+});
+main.onpointerdown = (e) => {
+  if (
+    paused ||
+    game.failed ||
+    pointer !== undefined ||
+    pause.contains(e.target as Node)
+  )
+    return;
+  main.setPointerCapture((pointer = e.pointerId));
+  lastX = e.clientX;
+  hint.style.opacity = "0";
+};
+main.onpointermove = (e) => {
+  if (e.pointerId !== pointer) return;
+  game.target = clamp(
+    game.target + (e.clientX - lastX) / (main.clientWidth * deckWidth),
+  );
+  lastX = e.clientX;
+};
+main.onpointerup =
+  main.onpointercancel =
+  main.onlostpointercapture =
+    (e) => {
+      if (e.pointerId === pointer) pointer = undefined;
+    };
+game.effect = (type, x, p, n) => {
+  scene.effect(type, x, p, n);
+  if (type === "pop") {
+    const node = labels.get(game.gates[0]);
+    node?.classList.remove("pop");
+    if (node) {
+      void node.offsetWidth;
+      node.classList.add("pop");
+    }
+  }
+  if (type === "loss")
+    count.animate(
+      [{ color: "#ff5555", transform: "scale(1.3)" }, { color: "white" }],
+      300,
+    );
+};
+function label(node: HTMLElement, value: string) {
+  if (node.textContent !== value) node.textContent = value;
+}
+function hud() {
+  label(count, String(game.count));
+  count.classList.toggle("boosted", game.temporary > 0n);
+  count.style.fontSize = Math.min(6, 27 / count.textContent!.length) + "cqw";
+  label(level, String(game.wave).padStart(2, "0"));
+  label(
+    clock,
+    "0:" + String(Math.ceil((WAVE - game.tick) / HZ)).padStart(2, "0"),
+  );
+  bar.style.transform = "scaleX(" + (1 - game.tick / WAVE) + ")";
+  for (const [g, node] of labels)
+    if (!game.gates.includes(g)) {
+      node.remove();
+      labels.delete(g);
+    }
+  for (const g of game.gates) {
+    let node = labels.get(g);
+    if (!node) {
+      node = document.createElement("div");
+      node.className = g.kind === 3 ? "gate multiplier" : "gate";
+      node.innerHTML = '<b></b><div class="track"><i></i></div>';
+      el("#gates").append(node);
+      labels.set(g, node);
+    }
+    const pt = scene.project(0.75, g.progress, 1.06);
+    node.style.left = pt.x + "%";
+    node.style.top = pt.y + "%";
+    node.style.scale = String(0.91 + g.progress * 0.12);
+    const text = g.kind === 2 && game.rate === 10 ? "MAX" : g.label;
+    label(node.querySelector("b")!, text);
+    node.style.fontSize = (text.length > 4 ? 5.4 : 8) + "cqw";
+    node.classList.toggle("full", g.tier === 2);
+    node.querySelector("i")!.style.transform =
+      "scaleX(" +
+      (g.tier === 2 ? 1 : Number(((g.hits % g.cost) * 100n) / g.cost) / 100) +
+      ")";
+  }
+  const brute = game.enemies.find((e) => e.boss);
+  const warning = game.tick >= 18 * HZ && game.tick <= 20 * HZ;
+  boss.hidden = !brute && !warning;
+  if (warning) {
+    boss.style.left = "31%";
+    boss.style.top = "16%";
+    label(boss.querySelector("b")!, String(game.rules.bossHP));
+    boss.querySelector("i")!.style.transform = "scaleX(1)";
+  }
+  if (brute) {
+    const pt = scene.project(0.25, brute.progress, 4.8);
+    boss.style.left = pt.x + "%";
+    boss.style.top = Math.max(14, pt.y) + "%";
+    label(boss.querySelector("b")!, String(brute.hp));
+    boss.querySelector("i")!.style.transform =
+      "scaleX(" + Number((brute.hp * 1000n) / brute.max) / 1000 + ")";
+  }
+  notice.style.left = game.tick >= 28 * HZ ? "50%" : "70%";
+  label(
+    notice,
+    game.tick >= 28 * HZ
+      ? game.kills + " KILLS  ·  " + game.losses + " LOST"
+      : game.tick >= 18 * HZ && game.tick < 20 * HZ
+        ? "BRUTE"
+        : "",
+  );
+  overlay.hidden = !paused && !game.failed;
+  label(overlay, paused ? "PAUSED" : "SQUAD DOWN");
+  if (game.failed) cancel();
+  if (game.tick > 5 * HZ) hint.style.opacity = "0";
+}
+function frame(now: number) {
+  const dt = Math.min(0.25, (now - last) / 1000);
+  last = now;
+  if (!paused) {
+    debt += dt * HZ;
+    while (debt >= 1) {
+      game.step();
+      debt--;
+    }
+    hud();
+    scene.draw(dt);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

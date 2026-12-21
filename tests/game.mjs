@@ -1,0 +1,194 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  Game,
+  Gate,
+  visible,
+  difficulty,
+  clamp,
+  expectedDps,
+} from "../src/game.ts";
+function run(g, ticks) {
+  for (let i = 0; i < ticks; i++) g.step();
+}
+test("lane bounds and divider", () => {
+  assert.equal(clamp(-1), 0.1);
+  assert.equal(clamp(2), 0.9);
+  const g = new Game();
+  g.x = g.target = 0.5;
+  g.step();
+  assert.equal(g.gates[0].hits, 8n);
+});
+test("formation cap and logical volley damage", () => {
+  for (const n of [0n, 1n, 39n, 40n, 41n, 1000n, 2n ** 70n]) {
+    const g = new Game();
+    g.count = n;
+    g.spawn(true);
+    g.enemies[0].hp = n + 1n;
+    g.volley();
+    assert.equal(g.enemies[0].hp, 1n);
+    assert.equal(visible(n), Math.min(40, Number(n)));
+  }
+});
+test("crossing shot, simultaneous breaches, 60 tick fail and reset", () => {
+  const g = new Game();
+  g.tick = 1;
+  g.spawn(false, 1);
+  g.count = 12n;
+  g.step();
+  assert.equal(g.count, 11n);
+  g.x = g.target = 0.8;
+  g.count = 2n;
+  g.spawn(false, 1);
+  g.step();
+  assert.equal(g.count, 0n);
+  run(g, 59);
+  assert.equal(g.failed, 1);
+  g.step();
+  assert.equal(g.count, 8n);
+  assert.equal(g.tick, 0);
+});
+test("all tiers and last tick charge before crossing losses", () => {
+  for (const [kind, values] of [
+    [0, [9n, 10n, 11n]],
+    [1, [10n, 12n, 14n]],
+    [2, [4.5, 5, 5.5]],
+    [3, [12n, 14n, 16n]],
+  ]) {
+    for (let tier = 0; tier < 3; tier++) {
+      const g = new Game();
+      g.tick = 1;
+      g.x = g.target = 0.5;
+      const gate = new Gate(kind, 8n);
+      gate.age = 359;
+      gate.hits = BigInt(Math.max(0, tier * 32 - 8));
+      g.gates.push(gate);
+      g.spawn(false, 1);
+      g.step();
+      assert.equal(kind === 2 ? g.rate : g.count + 5n, values[tier]);
+      assert.equal(g.gates.length, 0);
+    }
+  }
+  const g = new Game();
+  run(g, 216);
+  assert.equal(g.count, 8n);
+  assert.equal(g.gates.length, 0);
+});
+test("opening gate reachable, boss and rollover", () => {
+  const g = new Game();
+  g.target = 0.75;
+  run(g, 216);
+  assert.equal(g.count, 11n);
+  g.target = 0.25;
+  run(g, 1200 - 216);
+  g.target = g.x = 0.75;
+  g.step();
+  assert.equal(g.enemies.find((e) => e.boss).hp, 321n);
+  g.count = 100n;
+  run(g, 478);
+  assert.ok(g.enemies.some((e) => e.boss));
+  g.step();
+  assert.equal(g.enemies.length, 0);
+  run(g, 120);
+  assert.equal(g.wave, 2);
+  assert.deepEqual(difficulty(4), {
+    hp: 16n,
+    width: 7,
+    bossHP: 1569n,
+    travel: 300,
+    bossTravel: 420,
+  });
+});
+test("ten-wave strategy replays match across frame grouping", () => {
+  for (const strategy of ["left", "right", "switch"]) {
+    function replay(group) {
+      const g = new Game();
+      for (let i = 0; i < 18000; i += group)
+        for (let j = 0; j < group; j++) {
+          g.target =
+            strategy === "right" ||
+            (strategy === "switch" &&
+              [3.6, 12, 18, 23].some(
+                (t) => g.tick / 60 < t && g.tick / 60 > t - 1.2,
+              ))
+              ? 0.75
+              : 0.25;
+          g.step();
+          if (g.failed) return [g.wave, g.tick, g.count];
+        }
+      return [g.wave, g.tick, g.count];
+    }
+    const result = replay(1);
+    console.log(strategy, result);
+    assert.deepEqual(result, replay(2));
+    if (strategy === "switch") assert.deepEqual(result, [11, 0, 89n]);
+  }
+});
+test("sweeping across the divider during contact claims only once", () => {
+  const g = new Game();
+  run(g, 207);
+  g.x = 0.49;
+  g.target = 0.75;
+  g.step();
+  assert.equal(g.count, 9n);
+  run(g, 12);
+  assert.equal(g.count, 9n);
+});
+
+function claimMultiplier(g, tier) {
+  const gate = new Gate(3, g.count);
+  gate.age = 359;
+  gate.charge(gate.cost * BigInt(tier));
+  g.x = g.target = 0.75;
+  g.fire = 0;
+  g.gates.push(gate);
+  g.step();
+  return gate.label;
+}
+test("multiple claims share a wave cap and cannot restore casualties", () => {
+  const g = new Game();
+  g.tick = 1;
+  g.count = 9n;
+  assert.equal(claimMultiplier(g, 0), "×1.5");
+  assert.equal(g.count, 13n);
+  assert.equal(claimMultiplier(g, 1), "×1.75");
+  assert.equal(g.count, 15n);
+  assert.equal(claimMultiplier(g, 2), "×2");
+  assert.equal(g.count, 18n);
+  g.spawn(false, 1);
+  claimMultiplier(g, 2);
+  assert.equal(g.temporary, 4n);
+  claimMultiplier(g, 2);
+  assert.equal(g.count, 13n);
+  g.tick = 1799;
+  g.step();
+  assert.equal(g.count, 9n);
+  assert.equal(g.temporary, 0n);
+  g.tick = 1;
+  claimMultiplier(g, 2);
+  assert.equal(g.count, 18n);
+});
+test("permanent casualties survive rollover and large bonuses stay exact", () => {
+  const g = new Game();
+  g.tick = 1;
+  g.count = 2n ** 70n + 3n;
+  claimMultiplier(g, 2);
+  assert.equal(g.count, 2n ** 71n + 6n);
+  const small = new Game();
+  small.tick = 1;
+  claimMultiplier(small, 0);
+  small.spawn(false, 1);
+  small.tick = 1799;
+  small.step();
+  assert.equal(small.count, 7n);
+});
+test("boss HP tracks benchmark DPS while two dense ranks leave gate time", () => {
+  assert.equal(expectedDps(1), 70n);
+  assert.equal(expectedDps(10), 680n);
+  for (let wave = 1; wave <= 100; wave++) {
+    const dps = expectedDps(wave);
+    const { bossHP, hp, width } = difficulty(wave - 1);
+    assert.ok(bossHP * 70n >= 321n * dps && (bossHP - 1n) * 70n < 321n * dps);
+    assert.ok(hp * BigInt(2 * width) * 4n <= 3n * dps);
+  }
+});

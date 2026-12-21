@@ -1,0 +1,303 @@
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { Game, visible } from "./game.ts";
+
+const box = new T.BoxGeometry(),
+  ball = new T.SphereGeometry(0.5, 8, 5);
+const X = (x: number) => 10 * x - 5,
+  Z = (p: number) => 19 * p - 12;
+function model(blue: boolean) {
+  const parts: T.BufferGeometry[] = [];
+  function part(
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    geo: T.BufferGeometry = box,
+  ) {
+    const piece = geo.clone().scale(w, h, d).translate(x, y, z);
+    const colors = new Float32Array(piece.attributes.position.count * 3);
+    const c = new T.Color(color);
+    for (let i = 0; i < colors.length; i += 3) c.toArray(colors, i);
+    piece.setAttribute("color", new T.BufferAttribute(colors, 3));
+    parts.push(piece);
+  }
+  const armor = blue ? 0x067aff : 0xff273c,
+    dark = blue ? 0x082768 : 0x960d27;
+  for (const s of [-1, 1]) {
+    part(dark, s * 0.135, 0.16, s * 0.065, 0.21, 0.32, 0.28);
+    part(armor, s * 0.29, 0.5, 0, 0.23, 0.34, 0.36, ball);
+    part(dark, s * 0.29, 0.39, 0.04, 0.18, 0.22, 0.23);
+  }
+  part(armor, 0, 0.51, 0, 0.52, 0.52, 0.41);
+  part(dark, 0, 0.78, 0, 0.58, 0.4, 0.55, ball);
+  part(armor, 0, 0.94, 0, 0.73, 0.61, 0.71, ball);
+  part(armor, 0, 0.91, 0.025, 0.73, 0.08, 0.69, ball);
+  if (blue) {
+    part(0x174798, 0, 0.53, 0.23, 0.38, 0.37, 0.2);
+    part(0x66dfff, 0, 0.61, 0.34, 0.29, 0.065, 0.03);
+    part(0x142038, 0.27, 0.61, -0.47, 0.15, 0.16, 0.79);
+    part(0xffcf45, 0.27, 0.61, -0.84, 0.18, 0.18, 0.12);
+    part(0x80efff, 0, 1.224, 0, 0.105, 0.035, 0.26);
+  } else {
+    part(0x48102b, 0, 0.82, 0.261, 0.52, 0.21, 0.1);
+    for (const s of [-1, 1])
+      part(0xffdc58, s * 0.124, 0.83, 0.32, 0.14, 0.06, 0.03);
+  }
+  return mergeGeometries(parts);
+}
+export function view(canvas: HTMLCanvasElement, game: Game) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+  });
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(32, 9 / 16, 0.5, 90);
+  camera.position.set(0, 24, 18);
+  camera.position.multiplyScalar(4 / 3);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const vector = new T.Vector3();
+  function project(x: number, p: number, h = 0) {
+    vector.set(X(x), h, Z(p)).project(camera);
+    return { x: 50 + 50 * vector.x, y: 50 - 50 * vector.y };
+  }
+  function resize() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  }
+  resize();
+  new ResizeObserver(resize).observe(canvas);
+  scene.add(new T.HemisphereLight(0xfffaff, 0xc1d6ff, 1.88));
+  const sun = new T.DirectionalLight(0xfff4d2, 2.05);
+  sun.position.set(-5, 10, 4);
+  scene.add(sun);
+  const matrix = new T.Matrix4(),
+    color = new T.Color();
+  function pool(geo: T.BufferGeometry, n: number, material: T.Material) {
+    const mesh = new T.InstancedMesh(geo, material, n);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    function add(
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      tint?: number,
+    ) {
+      const j = mesh.count++;
+      mesh.setMatrixAt(j, matrix.makeScale(w, h, d).setPosition(x, y, z));
+      if (tint !== undefined) mesh.setColorAt(j, color.setHex(tint));
+    }
+    function upload() {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    return { mesh, add, upload };
+  }
+  const solid = new T.MeshLambertMaterial(),
+    flat = new T.MeshBasicMaterial();
+  const road = pool(box, 800, solid),
+    block = road.add;
+  block(0, -0.42, 0, 10, 0.8, 46, 0xafb8c4);
+  for (let j = -10; j <= 10; j++) {
+    block(0, 0.001, j * 2, 9.8, 0.012, 0.025, 0x929fae);
+    block(0, 0.01, j * 2, 0.105, 0.02, 1.05, 0xfaf9ed);
+    for (const s of [-1, 1]) {
+      block(4.96 * s, 0.14, j * 2, 0.32, 0.44, 2, 0x475974);
+      block(4.96 * s, 0.39, j * 2, 0.32, 0.11, 2, 0xd3e1eb);
+      block(4.96 * s, 0.42, j * 2, 0.34, 0.12, 0.62, 0x334960);
+      block(4.96 * s, 0.49, j * 2, 0.33, 0.04, 0.39, 0xffb617);
+      if (j % 3 === 0) {
+        block(s * 5, 0.46, j * 2, 0.5, 0.95, 0.54, 0x425575);
+        block(s * 5, 0.98, j * 2, 0.4, 0.16, 0.43, 0xffdb66);
+      }
+    }
+  }
+  for (const s of [-1, 1]) {
+    block(s * 4.53, 0, 0, 0.104, 0.018, 44, 0xffcf5d);
+    block(s * 4.74, 0, 0, 0.26, 0.014, 44, 0x79899d);
+    for (let i = 0; i < 2; i++)
+      block(s * (1.22 + i * 2.2), -0.004, 0, 0.52, 0.012, 44, 0xa7b1bf);
+    block(s * 5.3, -1.6, 0, 0.8, 0.1, 46, 0x087995);
+  }
+  road.upload();
+  const water = new T.Mesh(
+    new T.PlaneGeometry(80, 100),
+    new T.ShaderMaterial({
+      uniforms: { time: { value: 0 } },
+      vertexShader:
+        "varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader: `varying vec2 v;uniform float time;
+    void main(){
+      vec2 uv=v+vec2(0.,time*1.6);
+      float w=sin(uv.y*6.+sin(uv.x*3.))+sin(uv.x*5.+uv.y*3.+time)+sin(uv.y*11.-uv.x*2.);
+      vec3 c=mix(vec3(.015,.49,.73),vec3(.09,.85,.9),smoothstep(5.,10.,abs(v.x))+.08*w);
+      c+=.25*step(2.23,w)+.38*step(2.72,w);
+      gl_FragColor=vec4(c,1.);
+    }`,
+    }),
+  );
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = -1.7;
+  scene.add(water);
+  const paint = new T.MeshLambertMaterial({ vertexColors: true });
+  const blues = pool(model(true), 40, paint),
+    reds = pool(model(false), 512, paint);
+  const shadows = pool(
+    new T.CircleGeometry(0.5, 10).rotateX(-Math.PI / 2),
+    560,
+    new T.MeshBasicMaterial({
+      color: 0x192542,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+    }),
+  );
+  const shots = pool(box, 640, flat),
+    trim = pool(box, 80, flat);
+  const lane = new T.Mesh(
+    new T.PlaneGeometry(4.55, 28),
+    new T.MeshBasicMaterial({
+      color: 0x00bdff,
+      transparent: true,
+      opacity: 0.11,
+      depthWrite: false,
+    }),
+  );
+  lane.rotation.x = -Math.PI / 2;
+  scene.add(lane);
+  const ring = new T.Mesh(
+    new T.RingGeometry(0.91, 1, 48),
+    new T.MeshBasicMaterial({ color: 0xffdb35, transparent: true }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  scene.add(ring);
+  let burst = -10,
+    time = 0;
+  const streaks: { start: number; x: number; end: number; n: number }[] = [];
+  const sparks: {
+    start: number;
+    x: number;
+    z: number;
+    angle: number;
+    gold: boolean;
+  }[] = [];
+  function effect(type: string, x: number, p: number, n: number) {
+    if (type === "fire") streaks.push({ start: time, x, end: Z(p), n });
+    if (type === "claim") {
+      burst = time;
+      ring.position.set(X(x), 0.12, 7);
+    }
+    if (type === "hit" || type === "claim") {
+      const gold = type === "claim";
+      for (let i = 0; i < (gold ? 30 : n) && sparks.length < 240; i++)
+        sparks.push({ start: time, x: X(x), z: Z(p), angle: i * 2.4, gold });
+    }
+  }
+  function draw(dt: number) {
+    time += dt;
+    water.material.uniforms.time.value = time;
+    for (const b of [blues, reds, shadows, shots, trim]) b.mesh.count = 0;
+    lane.position.set(game.x < 0.5 ? -2.35 : 2.35, 0.026, -7);
+    for (let i = 0; i < 26; i++)
+      trim.add(-4.5 + i * 0.36, 0.04, 7, 0.24, 0.024, 0.055, 0xeaffff);
+    function unit(blue: boolean, x: number, z: number, s: number, i: number) {
+      const bounce = Math.sin(time * 14 + i * 2) * 0.045;
+      shadows.add(x + 0.09 * s, 0.05, z - 0.06 * s, 0.87 * s, 1, 0.72 * s);
+      const group = blue ? blues : reds;
+      group.add(x, 0.075 + bounce * s, z, s, s, s);
+    }
+    for (const [i, e] of game.enemies.entries()) {
+      unit(
+        false,
+        X(e.x),
+        Z(e.progress),
+        e.boss ? 3.35 : Math.min(0.97, 5 / game.rules.width),
+        i,
+      );
+    }
+    const n = visible(game.count),
+      cols = Math.min(8, Math.ceil(Math.sqrt(n * 1.6)));
+    for (let i = 0; i < n; i++) {
+      const col = i % cols,
+        width = Math.min(cols, n - i + col);
+      const center = Math.min(
+        4.45 - (width - 1) * 0.28,
+        Math.max(-4.45 + (width - 1) * 0.28, X(game.x)),
+      );
+      unit(
+        true,
+        center + (col - (width - 1) / 2) * 0.56,
+        7.22 + Math.floor(i / cols) * 0.64,
+        0.78,
+        i,
+      );
+    }
+    for (const g of game.gates) {
+      const z = Z(g.progress);
+      for (const s of [-1, 1]) {
+        const x = 2.48 + s * 1.94;
+        trim.add(x, 1, z, 0.21, 2, 0.32, 0x005dff);
+        trim.add(x, 1, z + 0.17, 0.09, 1.95, 0.04, 0x86ffff);
+        trim.add(x, 0.17, z, 0.46, 0.34, 0.63, 0x0c408f);
+        trim.add(x, 2, z, 0.34, 0.24, 0.4, 0xc7ffff);
+      }
+      trim.add(2.48, 0.06, z, 3.9, 0.08, 0.12, 0x00ddff);
+    }
+    while (streaks.length && time - streaks[0].start > 0.41) streaks.shift();
+    for (const f of streaks) {
+      for (let i = 0; i < f.n; i++) {
+        const z =
+          6.75 -
+          (time - f.start) * Math.max(18, (6.75 - f.end) * 4.2) +
+          (i % 4) * 0.58;
+        if (z < f.end || z > 6.85) continue;
+        const x =
+          X(f.x) +
+          ((i % 8) - (Math.min(8, f.n) - 1) / 2) * 0.23 +
+          Math.floor(i / 8) * 0.08;
+        shots.add(x, 0.63, z, 0.079, 0.08, 0.78, 0xff9b14);
+        shots.add(x, 0.64, z - 0.15, 0.099, 0.11, 0.55, 0xfffb9d);
+      }
+    }
+    while (sparks.length && time - sparks[0].start > 0.42) sparks.shift();
+    for (const a of sparks) {
+      const t = (time - a.start) / 0.42,
+        r = t * (a.gold ? 3 : 1),
+        s = 0.18 * (1 - t);
+      shots.add(
+        a.x + r * Math.cos(a.angle),
+        0.3 + Math.sin(t * Math.PI) * 1.5,
+        a.z + r * Math.sin(a.angle),
+        s,
+        s * 2,
+        s,
+        a.gold ? 0xffdc17 : 0xff4931,
+      );
+    }
+    ring.visible = time - burst < 0.5;
+    ring.scale.setScalar(0.35 + (time - burst) * 7);
+    ring.material.opacity = 1 - (time - burst) * 2;
+    for (const b of [blues, reds, shadows, shots, trim]) b.upload();
+    renderer.render(scene, camera);
+  }
+  return {
+    project,
+    draw,
+    effect,
+    stats: () => ({
+      ...renderer.info.render,
+      units: reds.mesh.count + blues.mesh.count,
+      bullets: shots.mesh.count,
+    }),
+  };
+}

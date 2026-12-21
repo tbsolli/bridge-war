@@ -1,0 +1,250 @@
+* {
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  background: radial-gradient(ellipse, #174059, #071725);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font:
+    900 16px Arial,
+    sans-serif;
+  color: white;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+main {
+  position: relative;
+  width: min(
+    100%,
+    calc(
+      (100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 9 / 16
+    )
+  );
+  aspect-ratio: 9/16;
+  overflow: hidden;
+  container-type: inline-size;
+  box-shadow: 0 0 90px #00101e;
+}
+canvas,
+section,
+#overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+header {
+  position: absolute;
+  top: 2.6%;
+  left: 4%;
+  width: 92%;
+  display: flex;
+  gap: 2.5cqw;
+  z-index: 4;
+}
+header > *,
+footer,
+#notice {
+  background: linear-gradient(#193958, #0a203b);
+  border: 0.48cqw solid #071936;
+  border-radius: 3cqw;
+  box-shadow:
+    inset 0 0.45cqw #ffffff35,
+    0 0.8cqw #07173260;
+}
+header > * {
+  height: 13cqw;
+}
+#team,
+button,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#team {
+  min-width: 22cqw;
+  gap: 2cqw;
+  font-size: 6cqw;
+  padding: 0 2cqw;
+}
+svg {
+  width: 8cqw;
+  color: #5be5ff;
+}
+#wave {
+  flex: 1;
+  padding: 1.5cqw 3cqw;
+  font-size: 4cqw;
+  letter-spacing: 0.22cqw;
+}
+strong {
+  float: right;
+  color: #ffda54;
+  font-variant-numeric: tabular-nums;
+}
+.track {
+  background: #06162f;
+  border-radius: 1cqw;
+  height: 1.9cqw;
+  overflow: hidden;
+  margin-top: 1.5cqw;
+}
+i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#fff488, #ffb300);
+  transform-origin: left;
+}
+button {
+  width: 13cqw;
+  cursor: pointer;
+  gap: 1.2cqw;
+}
+button:before,
+button:after {
+  content: "";
+  width: 1.65cqw;
+  height: 5cqw;
+  background: white;
+  border-radius: 0.5cqw;
+}
+button.play:before {
+  height: 0;
+  width: 0;
+  border: solid transparent;
+  border-width: 3cqw 0 3cqw 5cqw;
+  border-left-color: white;
+  background: none;
+}
+button.play:after {
+  display: none;
+}
+.gate,
+#boss,
+#notice,
+footer {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.gate {
+  background: linear-gradient(#087bffed, #00bdffbc);
+  width: 30cqw;
+  height: 14cqw;
+  border: 0.75cqw solid #9bfbff;
+  border-radius: 1.6cqw;
+  box-shadow:
+    0 0 0 0.6cqw #006be4,
+    0 0 4cqw #00eaff,
+    inset 0 0 3cqw #00ffff;
+  font-size: 8cqw;
+  line-height: 9cqw;
+  text-shadow: 0 0.7cqw #0751c4;
+  -webkit-text-stroke: 0.2cqw;
+}
+.gate .track {
+  margin: 0 3cqw;
+}
+.gate i {
+  background: #99ffff;
+}
+.gate.full i {
+  background: #ffed75;
+}
+.pop {
+  animation: pop 0.32s;
+}
+@keyframes pop {
+  35% {
+    transform: translate(-50%, -50%) scale(1.26);
+    filter: brightness(1.65) drop-shadow(0 0 3cqw cyan);
+  }
+}
+#boss {
+  font-size: 6cqw;
+  width: 30cqw;
+  text-shadow:
+    0 0.5cqw #320a14,
+    0 0 1cqw black;
+  -webkit-text-stroke: 0.2cqw;
+}
+#boss .track {
+  height: 3.5cqw;
+  border: 0.6cqw solid #3c1120;
+  margin: 0;
+}
+#boss i {
+  background: linear-gradient(#ff7673, #fa1837);
+}
+footer,
+#notice {
+  left: 50%;
+  white-space: nowrap;
+  font-size: 3.4cqw;
+  letter-spacing: 0.3cqw;
+  padding: 1.5cqw 4cqw;
+}
+footer {
+  top: 93%;
+  gap: 3cqw;
+  color: white;
+  transition: opacity 0.3s;
+}
+footer span {
+  color: #ffda54;
+  font-size: 6cqw;
+  line-height: 1;
+}
+#notice {
+  top: 17%;
+  color: #ffdb47;
+}
+#notice:empty {
+  display: none;
+}
+#overlay {
+  background: #031729aa;
+  text-align: center;
+  padding-top: 75%;
+  font-size: 10cqw;
+  text-shadow: 0 1cqw #041333;
+  letter-spacing: 0.4cqw;
+}
+#notice {
+  top: 14%;
+  left: 70%;
+}
+
+.gate.multiplier {
+  border-color: #e5d4ff;
+  background: linear-gradient(#5349e9f5, #228cffeb);
+  box-shadow:
+    0 0 0 0.6cqw #394fc7,
+    0 0 4cqw #b391ff,
+    inset 0 0 3cqw #9779ff;
+}
+.gate.multiplier::before {
+  content: "THIS WAVE";
+  position: absolute;
+  bottom: 100%;
+  left: 12%;
+  width: 76%;
+  border-radius: 1.4cqw 1.4cqw 0 0;
+  background: #4835a8;
+  font-size: 2.6cqw;
+  line-height: 4.6cqw;
+  letter-spacing: 0.18cqw;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
+#count.boosted {
+  color: #d7bfff;
+}

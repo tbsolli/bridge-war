@@ -1,0 +1,19 @@
+# Working on Bridge Watch
+
+Read [PLAN.md](PLAN.md) before changing gameplay. It defines the rules and milestone order. The expanded first playable milestone combines the original milestones 1–5 and initial performance checks.
+
+## Implementation workflow
+
+- Follow milestones in sequence. For each milestone, run its exit checks and record the results before relying on it in later work.
+- Keep timing, movement, combat and rewards in a deterministic simulation that can run without graphics. Feed it tick-indexed input. Centralize tuning values and derive UI previews from the same rules.
+- Keep the exact squad count authoritative. Pool at most 40 visible blue soldiers. Bound work by visible slots and live targets even for very large counts.
+- Preserve the event order in PLAN.md. Test simultaneous events, touch cancellation, pause and restart. Verify that frame rate and cosmetic effects cannot change combat.
+- Keep bridge coordinates independent of screen projection. Check portrait safe areas, thumb clearance, lane feedback and numeric labels on narrow and tall screens.
+- Use original or appropriately licensed art and audio. Record asset provenance.
+- When tooling exists, document working setup, run and test commands here. Report checks actually run and any unverified device behavior. Update PLAN.md and matching tests together when rules change.
+
+## Local development
+
+Use Node 24 and npm. Run `npm ci` to install the locked dependencies and `npm run dev` for the Vite server. Use a WebGL 2 browser. Run `npm run build` for the TypeScript check and production bundle, and `npm test` for simulation tests. With the dev server on port 5173 and Chromium installed at /usr/bin/chromium, run `npm run browser` for touch, restart and draw-call checks.
+
+The game rules live in src/game.ts. Browser input and the HUD live in src/main.ts. All geometry, shaders and effects are original procedural work in src/view.ts. The HUD uses CSS and inline SVG. No external art, fonts or audio are required.

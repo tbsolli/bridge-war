@@ -1,0 +1,90 @@
+# Bridge Watch
+
+Survive consecutive 30-second waves. Moving right buys reinforcements but leaves the left lane undefended. Return left before the red column reaches the squad line. The first release targets portrait phones. All balance values below are starting points for playtests.
+
+## Screen and controls
+
+- Frame a two-lane bridge over moving water from a slightly angled top-down camera. Keep both rails visible, with the far end at the top and the blue squad near the bottom. Reserve space below the squad for the thumb.
+- Use bridge coordinates before perspective projection. Across the deck, x runs from 0 to 1. Start at 0.25. The left lane owns x below 0.5 and the right owns the rest. Highlight the active lane and show the firing line.
+- Capture the first touch anywhere on the playfield. Move by horizontal drag distance divided by projected deck width at the squad line. Clamp the center to 0.1–0.9. Ignore vertical motion and extra fingers. Release or cancel holds position. Auto-fire continues without touch.
+- Show wave, seconds remaining and true squad size above the playfield. Give red enemies distinct silhouettes, giant brutes a floating HP bar with live integer HP (initially **321**), and blue gates a reward label and charge meter. Keep labels upright and legible over effects.
+
+## Wave clock
+
+Use active simulation time. Pause on backgrounding. Each interval includes its start and excludes its end. Spawn rows immediately at each combat phase start and then at the listed interval within that phase.
+
+| Seconds | Left lane | Right lane spawn times |
+| --- | --- | --- |
+| 0–6 | Opening rows every 2 s | +1 at 0 |
+| 6–16 | Dense rows every 1 s | +2 at 6, fire rate at 12 |
+| 16–20 | Rows every 2 s, brute warning at 18 | ×1.5 at 17 |
+| 20–28 | One brute at 20, no new rows | Last gate approaches the squad |
+| 28–30 | Show kills and losses while retaining control | Clear track |
+
+Each scheduled row spawns two ranks separated by 5.4% of the route. Five additional ranks start partway down the bridge. Gates travel the route in 6 seconds. The first starts 40% down so a player dragging right immediately can collect it before the opening breach. Claim times are 3.6, 12, 18 and 23 seconds. The last choice costs time against the brute. At 30 seconds advance the wave, retain permanent survivors and fire rate, reset phase timers and remove temporary effects. Zero soldiers ends the run immediately. After a one-second defeat overlay, automatic restart resets all state to wave 1, eight soldiers and four volleys per second.
+
+## Fire and collisions
+
+1. Simulate at 60 fixed ticks per second. Apply input, spawn scheduled objects, advance positions, resolve due volleys, resolve gate crossings, then resolve enemy crossings. Check defeat before advancing the wave. Use stable spawn order for distance ties.
+2. Fire immediately on run start, then accumulate fractional volleys at the current rate. Each volley sends one instant forward shot per true soldier into the active lane. Treat each lane as one collision strip. Tracers are cosmetic. Switching lanes preserves firing progress.
+3. On the left, spend damage nearest first, one HP per shot. Each shot stops on impact. Assign remaining shots to the next living target, discarding unused damage. Remove kills immediately. Enemies march independently without blocking each other.
+4. On the right, all shots charge the nearest unclaimed gate. A full gate absorbs excess shots. A volley never hits both lanes.
+5. Detect a crossing when the leading edge moves from above to at or below the squad line, even if it skips over the line. Claim a gate once if the center is in the right lane that tick, otherwise discard it. Sweeping from left to right during the final nine ticks of gate overlap also claims it immediately. A last-tick shot can upgrade the claim. New soldiers fire starting with the next volley.
+6. The squad defends the whole bridge. Each surviving regular crossing costs one soldier regardless of lane. A brute crossing costs one soldier per 10 remaining HP, rounded up. Remove each crossing enemy once and clamp losses at zero. A killing volley on the crossing tick prevents damage.
+
+## Gate progression
+
+Each gate starts at tier 0. Snapshot squad size N at spawn. Each additional tier costs 4N hits, cumulative, with two upgrades maximum. Show the current reward and progress toward the next tier. Shooting alone grants nothing.
+
+| Gate | Tier 0 | Tier 1 | Tier 2 |
+| --- | --- | --- | --- |
+| Small | +1 | +2 | +3 |
+| Large | +2 | +4 | +6 |
+| Multiplier | ×1.5 | ×1.75 | ×2 |
+| Fire rate | +0.5/s | +1/s | +1.5/s |
+
+Additive gates grant permanent soldiers. Multiplier gates have a violet edge and a THIS WAVE tag. They grant temporary soldiers until the 30-second rollover. Tint the squad counter while any remain. Use the strongest claimed multiplier this wave, capped at ×2. On an upgrade grant only the difference between the new and old multiplied permanent counts, rounding both down. Equal or weaker claims grant nothing. Breaches remove temporary soldiers first. Expire only the remaining bonus at rollover and reset the multiplier to ×1. Both groups contribute full damage. Fire rate stacks to 10 volleys/s for the run. Show MAX at the limit.
+
+## Squad representation
+
+Store the exact nonnegative integer count independently of rendering. Use overflow-safe arithmetic. Render exactly min(count, 40) blue soldiers in a centered formation of up to five rows of eight. Fill from the front, using up to eight columns based on the square root of 1.6 times the visible count, rounded up. Center partial rows. Pool and reuse the 40 slots. Keep the same movement bounds, aim and crossing line at every size.
+
+Batch damage and gate hits mathematically. Never allocate one projectile or run one update per logical soldier. At 41 soldiers, show 40 models and 41 on the counter. A ×2 claim gives 82 shots per volley and still 40 models. Losing 43 then leaves 39 models and 39 shots.
+
+## Difficulty
+
+For wave N let k = N − 1. Estimate pre-multiplier DPS D = (8 + 6N) × min(10, 4 + N). This assumes tier 1 on both additive gates and the fire-rate gate each wave, with no losses. Boss HP targets 321/70 seconds of uninterrupted benchmark fire. The estimate stays independent of actual upgrades. Limit the two ranks per second in dense phases to 75% of D so there is time to switch lanes. Keep the clock and gate timings fixed.
+
+| Parameter | Rule | Wave 1 | Wave 5 |
+| --- | --- | --- | --- |
+| Reds per row | min(12, 5 + floor(k/2)) | 5 | 7 |
+| HP per red | min(ceil(3 × 1.5^k), floor(3D / (8 × row width))) | 3 | 16 |
+| Regular travel time in seconds | max(3, 6 − 0.25k) | 6 | 5 |
+| Brute HP | ceil(321 × D / 70) | 321 | 1569 |
+| Brute travel time in seconds | max(5, 8 − 0.25k) | 8 | 7 |
+
+Spread each row across the left lane. Round travel times to the nearest tick. Track breaches, gate tiers, squad size and brute kill time by wave. Compare staying left, staying right and alternating lanes. Tune for a survivable first wave with deliberate switching and increasing pressure in later waves. Check for runaway multiplier growth over extended runs.
+
+## Milestone order
+
+| Order | Deliverable | Exit check |
+| --- | --- | --- |
+| 1 | Portrait bridge, camera and drag | Both lanes reachable with one thumb on short and tall phones |
+| 2 | Fixed clock, squad model, formation and auto-fire | Counts 0, 1, 39, 40, 41 and 1,000 obey the cap and damage rules |
+| 3 | Enemy rows, crossings, defeat and restart | Crossing kills, off-lane breaches and simultaneous losses resolve once |
+| 4 | Conveyor, charge meters and rewards | Each tier, missed gates, exact divider and last-tick claims pass |
+| 5 | Brute, full wave schedule and scaling | Verify 321 HP, arrival at 28, rollover at 30 and wave 5 values |
+| 6 | Mobile polish, profiling and balance | Replay identical input at 30 and 60 render FPS with matching outcomes, inspect readability and compare ten-wave strategy runs |
+
+## Expanded Milestone 1 verification
+
+The playable build combines the first five steps and an initial rendering check. Automated checks cover the following areas.
+
+- Chromium touch emulation at 396 × 880 and 360 × 600 verified dragging, cancellation, portrait sizing, gate charging, collection, defeat, restart and pause.
+- Simulation tests cover the formation cap, exact damage above the safe integer range, simultaneous collisions, gate tiers, sweep contact, boss timing and wave scaling.
+- A synthetic frame with 300 enemies, 40 blue soldiers and 80 projectile mesh instances used eight draw calls in headless Chromium. Measure sustained frame rates and safe-area handling on physical phones before claiming 60 FPS.
+- Replaying identical inputs in one- and two-tick groups gave identical results. Staying right failed in wave 1. Staying left failed in wave 2. Moving right for the final 1.2 seconds before every gate reached wave 11 with 875,880 soldiers. That baseline preceded the economy changes.
+
+## Economy regression checks
+
+The same switching replay with wave-only multipliers and DPS-based bosses failed during wave 8 with the old exponential regular HP curve. After the dense-rank health limit, both frame groupings reached wave 11 with 89 permanent soldiers. Staying left and staying right still failed in waves 2 and 1 respectively. Tests cover repeat claims, bonus expiry, losses, large integer counts, and the DPS formulas through 100 waves.
