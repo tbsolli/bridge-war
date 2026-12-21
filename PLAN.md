@@ -1,35 +1,41 @@
 # Bridge Watch
 
-Survive consecutive 30-second waves. Moving right buys reinforcements but leaves the left lane undefended. Return left before the red column reaches the squad line. The first release targets portrait phones. All balance values below are starting points for playtests.
+Survive consecutive 30-second waves. Moving into the gate lane leaves the enemy lane undefended. Return to the enemy lane before the red column reaches the squad line. The first release targets portrait phones. All balance values below are starting points for playtests.
 
 ## Screen and controls
 
 - Frame a two-lane bridge over moving water from a slightly angled top-down camera. Keep both rails visible, with the far end at the top and the blue squad near the bottom. Reserve space below the squad for the thumb.
-- Use bridge coordinates before perspective projection. Across the deck, x runs from 0 to 1. Start at 0.25. The left lane owns x below 0.5 and the right owns the rest. Highlight the active lane and show the firing line.
+- Use bridge coordinates before perspective projection. Across the deck, x runs from 0 to 1. Start centered on the enemy lane. The left lane owns x below 0.5 and the right owns the rest. Highlight the active lane and show the firing line.
 - Capture the first touch anywhere on the playfield. Move by horizontal drag distance divided by projected deck width at the squad line. Clamp the center to 0.1–0.9. Ignore vertical motion and extra fingers. Release or cancel holds position. Auto-fire continues without touch.
 - Show wave, seconds remaining and true squad size above the playfield. Give red enemies distinct silhouettes, giant brutes a floating HP bar with live integer HP (initially **321**), and blue gates a reward label and charge meter. Keep labels upright and legible over effects.
+
+## Lane rotation and weapon gates
+
+Enemy sides repeat in the order L, R, R, L, R, L, L, R. Gates always occupy the other side. Preview the next layout during the last two seconds if it changes. Keep the squad where the player left it across waves. Each restart after defeat mirrors the opening layout and centers the new squad on the enemies.
+
+A gold gate equips the entire squad until wave end. A service rifle squad sees pulse on odd waves and rockets on even waves. Other squads see the alternative special weapon. Tiers I, II and III trigger a pulse every 5, 4 or 3 combat volleys or a rocket every 8, 7 or 6. Reset cadence on equip and restore the run's starting weapon at rollover. Purchases and inventory are unaffected.
 
 ## Wave clock
 
 Use active simulation time. Pause on backgrounding. Each interval includes its start and excludes its end. Spawn rows immediately at each combat phase start and then at the listed interval within that phase.
 
-| Seconds | Left lane | Right lane spawn times |
+| Seconds | Enemy lane | Gate lane spawn times |
 | --- | --- | --- |
-| 0–6 | Opening rows every 2 s | +1 at 0 |
-| 6–16 | Dense rows every 1 s | +2 at 6, fire rate at 12 |
-| 16–20 | Rows every 2 s, brute warning at 18 | ×1.5 at 17 |
+| 0–5 | Opening rows every 2 s | +1 at 0, weapon at 4 |
+| 5–18 | Dense rows every 1 s | +2 at 6, fire rate at 12, ×1.5 at 17 |
+| 18–20 | Final pair and brute warning at 18 | — |
 | 20–28 | One brute at 20, no new rows | Last gate approaches the squad |
 | 28–30 | Show kills and losses while retaining control | Clear track |
 
-Each scheduled row spawns two ranks separated by 5.4% of the route. Five additional ranks start partway down the bridge. Gates travel the route in 6 seconds. The first starts 40% down so a player dragging right immediately can collect it before the opening breach. Claim times are 3.6, 12, 18 and 23 seconds. The last choice costs time against the brute. At 30 seconds advance the wave, retain permanent survivors and fire rate, reset phase timers and remove temporary effects. Zero soldiers ends the run immediately. After a one-second defeat overlay, automatic restart resets all state to wave 1, eight soldiers and four volleys per second.
+Each scheduled row spawns two ranks separated by 5.4% of the route. Five additional ranks start partway down the bridge. Gates travel the route in 6 seconds. The first starts 40% down so a player dragging toward it immediately can collect it before the opening breach. The weapon gate starts one third down. Claim times are 3.6, 8, 12, 18 and 23 seconds. The last choice costs time against the brute. At 30 seconds advance the wave, retain permanent survivors and fire rate, reset phase timers and remove temporary effects. Zero soldiers ends the run immediately. After a one-second defeat overlay, automatic restart resets all state to wave 1, eight soldiers and four volleys per second.
 
 ## Fire and collisions
 
 1. Simulate at 60 fixed ticks per second. Apply input, spawn scheduled objects, advance positions, resolve due volleys, resolve gate crossings, then resolve enemy crossings. Check defeat before advancing the wave. Use stable spawn order for distance ties.
 2. Fire immediately on run start, then accumulate fractional volleys at the current rate. Each volley sends one instant forward shot per true soldier into the active lane. Treat each lane as one collision strip. Tracers are cosmetic. Switching lanes preserves firing progress.
-3. On the left, spend damage nearest first, one HP per shot. Each shot stops on impact. Assign remaining shots to the next living target, discarding unused damage. Remove kills immediately. Enemies march independently without blocking each other.
-4. On the right, all shots charge the nearest unclaimed gate. A full gate absorbs excess shots. A volley never hits both lanes.
-5. Detect a crossing when the leading edge moves from above to at or below the squad line, even if it skips over the line. Claim a gate once if the center is in the right lane that tick, otherwise discard it. Sweeping from left to right during the final nine ticks of gate overlap also claims it immediately. A last-tick shot can upgrade the claim. New soldiers fire starting with the next volley.
+3. In the enemy lane, spend damage nearest first, one HP per shot. Each shot stops on impact. Assign remaining shots to the next living target, discarding unused damage. Remove kills immediately. Enemies march independently without blocking each other.
+4. In the gate lane, all shots charge the nearest unclaimed gate. A full gate absorbs excess shots. A volley never hits both lanes.
+5. Detect a crossing when the leading edge moves from above to at or below the squad line, even if it skips over the line. Claim a gate once if the center is in the gate lane that tick, otherwise discard it. Sweeping into the gate lane during the final nine ticks of gate overlap also claims it immediately. A last-tick shot can upgrade the claim. New soldiers fire starting with the next volley.
 6. The squad defends the whole bridge. Each surviving regular crossing costs one soldier regardless of lane. A brute crossing costs one soldier per 10 remaining HP, rounded up. Remove each crossing enemy once and clamp losses at zero. A killing volley on the crossing tick prevents damage.
 
 ## Gate progression
@@ -53,17 +59,17 @@ Batch damage and gate hits mathematically. Never allocate one projectile or run 
 
 ## Difficulty
 
-For wave N let k = N − 1. Estimate pre-multiplier DPS D = (8 + 6N) × min(10, 4 + N). This assumes tier 1 on both additive gates and the fire-rate gate each wave, with no losses. Boss HP targets 321/70 seconds of uninterrupted benchmark fire. The estimate stays independent of actual upgrades. Limit the two ranks per second in dense phases to 75% of D so there is time to switch lanes. Keep the clock and gate timings fixed.
+For wave N let k = N − 1. Estimate pre-multiplier DPS D = (8 + 6N) × min(10, 4 + N). This assumes tier 1 on both additive gates and the fire-rate gate each wave, with no losses. The benchmark is independent of actual upgrades. Boss pressure rises by 19 percentage points per wave up to 235%. Two dense ranks per second can reach 110% of benchmark DPS. Use chain reactions and weapon specials to recover firing time. Keep the clock and gate timings fixed.
 
 | Parameter | Rule | Wave 1 | Wave 5 |
 | --- | --- | --- | --- |
 | Reds per row | min(12, 5 + floor(k/2)) | 5 | 7 |
-| HP per red | min(ceil(3 × 1.5^k), floor(3D / (8 × row width))) | 3 | 16 |
-| Regular travel time in seconds | max(3, 6 − 0.25k) | 6 | 5 |
-| Brute HP | ceil(321 × D / 70) | 321 | 1569 |
-| Brute travel time in seconds | max(5, 8 − 0.25k) | 8 | 7 |
+| HP per red | min(ceil(4 × 1.5^k), floor(D × min(110,80+4k) / (200 × row width))) | 4 | 21 |
+| Regular travel time in seconds | max(165,335−18k) / 60 | 5.58 | 4.38 |
+| Brute HP | ceil(321 × D × min(235,100+19k) / 7000) | 321 | 2761 |
+| Brute travel time in seconds | max(300,480−21k) / 60 | 8 | 6.6 |
 
-Spread each row across the left lane. Round travel times to the nearest tick. Track breaches, gate tiers, squad size and brute kill time by wave. Compare staying left, staying right and alternating lanes. Tune for a survivable first wave with deliberate switching and increasing pressure in later waves. Check for runaway multiplier growth over extended runs.
+Spread each row across the enemy lane. Round travel times to the nearest tick. Track breaches, gate tiers, squad size and brute kill time by wave. Compare staying left, staying right and alternating lanes. Tune for a survivable first wave with deliberate switching and increasing pressure in later waves. Check for runaway multiplier growth over extended runs.
 
 ## Milestone order
 
@@ -106,7 +112,7 @@ Award one coin for a regular kill or 40 for a brute. Breaches earn nothing. Coin
 
 - Recruits cost 80, 220 and 480 coins. Each adds one starting soldier, up to 11.
 - Rapid fire costs 150 and 420 coins. Each level adds half a starting volley per second, up to five. The in-run limit remains ten.
-- The service rifle is free. The pulse rifle costs 320 and adds half the squad damage, rounded down, every fifth left-lane volley. The rocket launcher costs 650 and doubles every eighth left-lane volley. Equip one weapon at a time. Right-lane volleys cannot trigger or advance specials.
+- The service rifle is free. The pulse rifle costs 320 and adds half the squad damage, rounded down, every fifth enemy-lane volley. The rocket launcher costs 650 and doubles every eighth enemy-lane volley. Equip one weapon at a time. Gate-lane volleys cannot trigger or advance specials.
 - Across ten waves with identical switching, the starting loadout retained 89 soldiers and both fully upgraded loadouts retained 95. All 15 simulation tests and the production build passed. Chromium verified purchase, affordability, pause, persistent squad size after a version change and 340 units with nine draw calls. Device performance and audio remain unverified.
 
 ## Combat feedback pass
@@ -121,6 +127,10 @@ The opening formation and the paired ranks at 6, 10 and 14 seconds each contain 
 
 - Tanks eliminate regular enemies within 1.35 units. Bosses, the squad and gates ignore splash.
 - Before direct damage, a special pulse ignites the nearest tank within 3 units of the first target. A special rocket splashes other soldiers within 1.85 units of that target for half max HP rounded up and ignites tanks.
-- Two or more tank detonations in one volley refresh three overdrive charges. Each adds floor(count / 4) damage to a subsequent left volley with a target. Empty volleys and gate shots preserve charges. Clear charges on rollover and restart. KO streaks remain cosmetic.
+- Two or more tank detonations in one volley refresh three overdrive charges. Each adds floor(count / 4) damage to a subsequent enemy-lane volley with a target. Empty volleys and gate shots preserve charges. Clear charges on rollover and restart. KO streaks remain cosmetic.
 
 All 21 simulation tests and the build passed. Chromium verified the orange pair, CHAIN ×2, bonus indicator, pulse arcs and two blast rings, boss defeat, store, pause, touch cancellation, restart and update. The regular crowd benchmark remains nine draw calls for 340 units, separate from the effects check. Ten-wave switching runs retained 89 soldiers with standard gear and 95 with either fully upgraded loadout. Physical phone performance, sound and vibration remain unverified.
+
+## Lane rotation and difficulty checks
+
+All 26 simulation tests and the production build passed. Chromium verified mirrored touch controls, a gold weapon pickup, the pulse indicator, boss defeat and the next lane preview. Returning to defend between the last two gates saved a run that failed when camping on the gate side. The 340-unit scene used nine draw calls. Physical phone performance remains unverified.

@@ -6,7 +6,12 @@ const box = new T.BoxGeometry(),
   ball = new T.SphereGeometry(0.5, 8, 5);
 const X = (x: number) => 10 * x - 5,
   Z = (p: number) => 19 * p - 12;
-function model(blue: boolean, boss = false, explosive = false) {
+function model(
+  blue: boolean,
+  boss = false,
+  explosive = false,
+  weapon = "rifle",
+) {
   const parts: T.BufferGeometry[] = [];
   function part(
     color: number,
@@ -45,8 +50,18 @@ function model(blue: boolean, boss = false, explosive = false) {
   if (blue) {
     part(0x174798, 0, 0.53, 0.23, 0.38, 0.37, 0.2);
     part(0x66dfff, 0, 0.61, 0.34, 0.29, 0.065, 0.03);
-    part(0x142038, 0.27, 0.61, -0.47, 0.15, 0.16, 0.79);
-    part(0xffcf45, 0.27, 0.61, -0.84, 0.18, 0.18, 0.12);
+    if (weapon === "rocket") {
+      part(0x263049, 0.31, 0.75, -0.3, 0.28, 0.28, 1.2);
+      part(0xff6528, 0.31, 0.76, -0.78, 0.3, 0.3, 0.21);
+      part(0xffdf75, 0.31, 0.76, 0.17, 0.3, 0.3, 0.1);
+    } else if (weapon === "pulse") {
+      part(0x153273, 0.28, 0.65, -0.51, 0.24, 0.22, 0.94);
+      for (const side of [-1, 1])
+        part(0x66ffff, 0.28 + side * 0.08, 0.77, -0.62, 0.07, 0.055, 0.75);
+    } else {
+      part(0x142038, 0.27, 0.61, -0.47, 0.15, 0.16, 0.79);
+      part(0xffcf45, 0.27, 0.61, -0.84, 0.18, 0.18, 0.12);
+    }
     part(0x80efff, 0, 1.224, 0, 0.105, 0.035, 0.26);
   } else {
     part(0x48102b, 0, 0.82, 0.261, 0.52, 0.21, 0.1);
@@ -213,7 +228,12 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
   water.position.y = -1.7;
   scene.add(water);
   const paint = new T.MeshLambertMaterial({ vertexColors: true });
-  const blues = pool(model(true), 40, paint),
+  const kits = {
+    rifle: model(true),
+    pulse: model(true, false, false, "pulse"),
+    rocket: model(true, false, false, "rocket"),
+  };
+  const blues = pool(kits.rifle, 40, paint),
     reds = pool(model(false), 512, paint),
     brute = pool(model(false, true), 1, paint),
     boots = pool(box, 1120, solid),
@@ -320,8 +340,8 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       sequence = 0;
       fired = time;
       streaks.push({
-        targets: x >= 0.5 ? [2.5] : [],
-        boosted: game.charges > 0 && x < 0.5 && game.enemies.length > 0,
+        targets: game.onGate ? [X(game.gateX)] : [],
+        boosted: game.charges > 0 && !game.onGate && game.enemies.length > 0,
         special: game.special,
         rocket: game.weapon === "rocket",
         start: time,
@@ -357,6 +377,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
   }
   function draw(dt: number) {
     time += dt;
+    blues.mesh.geometry = kits[game.weapon];
     water.material.uniforms.time.value = time;
     for (const b of dynamic) b.mesh.count = 0;
     lane.position.set(game.x < 0.5 ? -2.35 : 2.35, 0.026, -7);
@@ -455,20 +476,28 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     for (const g of game.gates) {
       const z = Z(g.progress);
       for (const s of [-1, 1]) {
-        const x = 2.48 + s * 1.94;
-        trim.add(x, 1, z, 0.21, 2, 0.32, 0x005dff);
-        trim.add(x, 1, z + 0.17, 0.09, 1.95, 0.04, 0x86ffff);
+        const x = X(game.gateX) + s * 1.94;
+        trim.add(x, 1, z, 0.21, 2, 0.32, g.weapon ? 0xff8700 : 0x005dff);
+        trim.add(
+          x,
+          1,
+          z + 0.17,
+          0.09,
+          1.95,
+          0.04,
+          g.weapon ? 0xffef88 : 0x86ffff,
+        );
         trim.add(x, 0.17, z, 0.46, 0.34, 0.63, 0x0c408f);
         trim.add(x, 2, z, 0.34, 0.24, 0.4, 0xc7ffff);
       }
-      trim.add(2.48, 0.06, z, 3.9, 0.08, 0.12, 0x00ddff);
+      trim.add(X(game.gateX), 0.06, z, 3.9, 0.08, 0.12, 0x00ddff);
     }
     while (streaks.length && time - streaks[0].start > 0.41) streaks.shift();
     for (const f of streaks) {
       if (f.special && f.rocket) {
         const z = 6.6 - (time - f.start) * Math.max(18, (6.6 - f.end) * 4.2);
         if (z >= f.end) {
-          const origin = Math.min(-0.4, Math.max(-4, X(f.x)));
+          const origin = Math.min(4, Math.max(-4, X(f.x)));
           const x =
             origin +
             (((f.targets[0] ?? origin) - origin) * (6.6 - z)) /

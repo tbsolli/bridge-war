@@ -21,16 +21,18 @@ export function difficulty(k: number) {
   // Calibrate the unboosted firing window to the original 321 HP opener.
   const base = expectedDps(1);
   const width = Math.min(12, 5 + Math.floor(k / 2));
-  // Dense sections spawn two ranks per second. Reserve a quarter of
-  // benchmark firing time for crossing lanes and upgrading gates.
-  const sustainableHP = (dps * 3n) / BigInt(8 * width);
-  const redHP = (3n ** BigInt(k + 1) + 2n ** BigInt(k) - 1n) / 2n ** BigInt(k);
+  // Two ranks per second approach the benchmark DPS as waves advance.
+  const sustainableHP =
+    (dps * BigInt(Math.min(110, 80 + 4 * k))) / BigInt(200 * width);
+  const redHP = (4n * 3n ** BigInt(k) + 2n ** BigInt(k) - 1n) / 2n ** BigInt(k);
   return {
     width,
     hp: redHP < sustainableHP ? redHP : sustainableHP,
-    bossHP: (321n * dps + base - 1n) / base,
-    travel: Math.max(180, 360 - 15 * k),
-    bossTravel: Math.max(300, 480 - 15 * k),
+    bossHP:
+      (321n * dps * BigInt(Math.min(235, 100 + 19 * k)) + base * 100n - 1n) /
+      (base * 100n),
+    travel: Math.max(165, 335 - 18 * k),
+    bossTravel: Math.max(300, 480 - 21 * k),
   };
 }
 export type Enemy = {
@@ -52,7 +54,9 @@ export class Gate {
   cost: bigint;
   hits = 0n;
   age = 0;
-  constructor(kind: number, count: bigint) {
+  weapon?: Exclude<Weapon, "rifle">;
+  constructor(kind: number, count: bigint, weapon?: Exclude<Weapon, "rifle">) {
+    this.weapon = weapon;
     this.kind = kind;
     this.cost = count * 4n;
   }
@@ -66,6 +70,8 @@ export class Gate {
     return MULTIPLIER_QUARTERS[this.tier];
   }
   get label() {
+    if (this.weapon)
+      return this.weapon.toUpperCase() + " " + ["I", "II", "III"][this.tier];
     const n = this.tier + 1;
     return [
       "+" + n,
@@ -95,18 +101,42 @@ export type Effect = (
   n: number,
   detail?: string,
 ) => void;
+// Each pair visits both sides. No layout repeats more than twice.
+const enemySides = [0.25, 0.75, 0.75, 0.25, 0.75, 0.25, 0.25, 0.75];
 export class Game {
+  mirrored: boolean;
+  enemyLane(wave: number) {
+    const center = enemySides[(wave - 1) % enemySides.length];
+    return this.mirrored ? 1 - center : center;
+  }
+  get enemyX() {
+    return this.enemyLane(this.wave);
+  }
+  get gateX() {
+    return 1 - this.enemyX;
+  }
+  get onGate() {
+    return this.gateX < 0.5 ? this.x < 0.5 : this.x >= 0.5;
+  }
   profile: Profile;
   weapon: Weapon;
+  startingWeapon: Weapon;
+  weaponTier = 0;
+  borrowed = false;
+  get interval() {
+    return weapons[this.weapon].interval - this.weaponTier;
+  }
   volleyIndex = 0;
   special = false;
   charges = 0;
   waveCoins = 0;
-  constructor(profile = new Profile()) {
+  constructor(profile = new Profile(), mirrored = false) {
+    this.mirrored = mirrored;
+    this.x = this.target = this.enemyX;
     this.profile = profile;
     this.count += BigInt(profile.levels.squad);
     this.rate += profile.levels.speed / 2;
-    this.weapon = profile.equipped;
+    this.weapon = this.startingWeapon = profile.equipped;
   }
   wave = 1;
   tick = 0;
@@ -115,8 +145,8 @@ export class Game {
   temporary = 0n;
   bestMultiplier = 4n;
   rate = START_RATE;
-  x = 0.25;
-  target = 0.25;
+  x: number;
+  target: number;
   fire = 120;
   kills = 0;
   losses = 0n;
@@ -130,7 +160,9 @@ export class Game {
       hp = boss ? d.bossHP : d.hp;
     for (let i = 0; i < w; i++)
       this.enemies.push({
-        x: 0.04 + (0.42 * (i + 0.5)) / w,
+        x:
+          this.enemyX +
+          (this.enemyX < 0.5 ? 1 : -1) * 0.42 * ((i + 0.5) / w - 0.5),
         progress: offset,
         speed: 1 / (boss ? d.bossTravel : d.travel),
         hp,
@@ -145,10 +177,23 @@ export class Game {
     if (t === 0)
       for (let j = 5; j > 0; j--)
         this.spawn(false, j * 0.054, j === 3 || j === 2);
-    if (t < 20 && (t % 2 === 0 || (t >= 6 && t < 16))) {
+    if (t < 20 && (t % 2 === 0 || (t >= 5 && t < 18))) {
       const pair = t === 6 || t === 10 || t === 14;
       this.spawn(false, 0, pair);
       this.spawn(false, -0.054, pair);
+    }
+    if (t === 4) {
+      const offer =
+        this.startingWeapon === "rifle"
+          ? this.wave % 2
+            ? "pulse"
+            : "rocket"
+          : this.startingWeapon === "pulse"
+            ? "rocket"
+            : "pulse";
+      const gate = new Gate(4, this.count, offer);
+      gate.age = 120;
+      this.gates.push(gate);
     }
     if (t === 20) this.spawn(true);
     const kind = [0, 6, 12, 17].indexOf(t);
@@ -159,20 +204,20 @@ export class Game {
     }
   }
   volley() {
-    const right = this.x >= 0.5,
+    const onGate = this.onGate,
       g = this.gates[0];
-    const p = right ? g?.progress : this.enemies[0]?.progress;
+    const p = onGate ? g?.progress : this.enemies[0]?.progress;
     const weapon = weapons[this.weapon];
     this.special =
-      !right &&
+      !onGate &&
       weapon.interval > 0 &&
-      ++this.volleyIndex % weapon.interval === 0;
+      ++this.volleyIndex % this.interval === 0;
     this.effect("fire", this.x, p ?? -0.24, visible(this.count));
-    if (right) {
+    if (onGate) {
       if (g) {
         const old = g.tier;
         g.charge(this.count);
-        if (old !== g.tier) this.effect("pop", 0.75, g.progress, 1);
+        if (old !== g.tier) this.effect("pop", this.gateX, g.progress, 1);
       }
       return;
     }
@@ -257,10 +302,12 @@ export class Game {
   step() {
     if (this.failed) {
       if (!--this.failed)
-        Object.assign(this, new Game(this.profile), { effect: this.effect });
+        Object.assign(this, new Game(this.profile, !this.mirrored), {
+          effect: this.effect,
+        });
       return;
     }
-    const wasLeft = this.x < 0.5;
+    const wasOnGate = this.onGate;
     this.x += (this.target - this.x) * 0.31;
     if (Math.abs(this.target - this.x) < 0.0001) this.x = this.target;
     this.schedule();
@@ -274,14 +321,19 @@ export class Game {
     const gate = this.gates[0];
     if (
       gate &&
-      (gate.age >= 360 || (wasLeft && this.x >= 0.5 && gate.age >= 351))
+      (gate.age >= 360 || (!wasOnGate && this.onGate && gate.age >= 351))
     ) {
       this.gates.shift();
-      if (this.x >= 0.5) {
+      if (this.onGate) {
         const before = this.count,
           rate = this.rate;
         const n = gate.tier + 1;
-        if (gate.kind === 3) {
+        if (gate.weapon) {
+          this.weapon = gate.weapon;
+          this.borrowed = true;
+          this.weaponTier = gate.tier;
+          this.volleyIndex = 0;
+        } else if (gate.kind === 3) {
           // Only the strongest tier applies. Never multiply the bonus itself
           // or replace temporary soldiers already lost to breaches.
           const next = gate.multiplierQuarters;
@@ -297,8 +349,9 @@ export class Game {
           this.rate = Math.min(MAX_RATE, this.rate + n / 2);
         else this.count += BigInt(n * (gate.kind + 1));
         const gain = this.count - before;
-        const detail =
-          gate.kind === 2
+        const detail = gate.weapon
+          ? gate.label
+          : gate.kind === 2
             ? this.rate === rate
               ? "MAX RATE"
               : "+" + (this.rate - rate) + " VOLLEYS/S"
@@ -328,6 +381,12 @@ export class Game {
     }
     if (!this.count) this.failed = HZ;
     else if (++this.tick === WAVE) {
+      if (this.borrowed) {
+        this.weapon = this.startingWeapon;
+        this.weaponTier = 0;
+        this.borrowed = false;
+        this.volleyIndex = 0;
+      }
       this.count -= this.temporary;
       this.charges = 0;
       this.temporary = 0n;

@@ -4,7 +4,7 @@
 
 [Play Bridge Watch](https://tbsolli.github.io/bridge-war/)
 
-Drag horizontally to move. Your squad fires automatically. Defend the left lane, then switch right to charge and collect gates. Additions last for the run. Violet multipliers last for one wave and cap at ×2.
+Drag horizontally to move. Your squad fires automatically. Defend the enemy lane and switch to the opposite lane to charge and collect gates. Watch for side changes between waves. Gold gates lend the entire squad a pulse rifle or rocket launcher for the rest of the wave. Charge the gate to increase special-shot frequency. Additions last for the run. Violet multipliers last for one wave and cap at ×2.
 
 ## Development
 

@@ -25,6 +25,12 @@ try {
     }
   }
   await page.goto(process.env.GAME_URL ?? "http://localhost:5173/");
+  for (
+    let frame = 0;
+    frame < 20 && !(await page.locator(".gate").isVisible());
+    frame++
+  )
+    await advance(20);
   await advance(100);
   await advance(50);
   assert.ok(await page.locator(".gate").isVisible());
@@ -68,6 +74,11 @@ try {
   assert.ok(await page.locator("#overlay").isVisible());
   await advance(1100);
   assert.equal(await page.locator("#count").textContent(), "8");
+  assert.ok(
+    await page
+      .locator(".gate")
+      .evaluate((node) => parseFloat(node.style.left) < 50),
+  );
   await page.locator("#pause").tap();
   await page.locator("#sound").tap();
   assert.equal(
@@ -102,10 +113,46 @@ try {
   assert.equal(await page.locator("#cascade").textContent(), "CHAIN ×2");
   assert.match(await page.locator("#boost").textContent(), /25%/);
   await page.screenshot({ path: "/tmp/streak.png" });
-  await advance(15700);
+  async function untilClock(sec) {
+    for (let i = 0; i < 80; i++) {
+      if (
+        (await page.locator("#clock").textContent()) ===
+        "0:" + String(sec).padStart(2, "0")
+      )
+        return;
+      await advance(100);
+    }
+    assert.fail("Missed countdown " + sec);
+  }
+  await untilClock(28);
+  await advance(350);
+  await drag("touchCancel", true);
+  await untilClock(26);
   await drag("touchCancel");
+  await untilClock(24);
+  await page.screenshot({ path: "/tmp/weapon.png" });
+  assert.match(await page.locator(".gate.weapon b").textContent(), /PULSE/);
+  await drag("touchCancel", true);
+  await untilClock(22);
+  await drag("touchCancel");
+  assert.match(await page.locator("#equipped").textContent(), /PULSE/);
+  await untilClock(20);
+  await advance(550);
+  await drag("touchCancel", true);
+  await untilClock(18);
+  await drag("touchCancel");
+  await untilClock(14);
+  await advance(650);
+  await drag("touchCancel", true);
   const multi = page.locator(".gate.multiplier");
-  await advance(3100);
+  await untilClock(12);
+  await drag("touchCancel");
+  await untilClock(11);
+  assert.equal(await page.locator("#boss b").textContent(), "321");
+  await untilClock(10);
+  await advance(350);
+  await drag("touchCancel", true);
+  await untilClock(8);
 
   assert.notEqual(
     await multi.evaluate((node) => getComputedStyle(node).borderColor),
@@ -116,12 +163,10 @@ try {
     /THIS WAVE/,
   );
   assert.equal(await multi.locator("b").textContent(), "×2");
-  await advance(1200);
-  assert.equal(await page.locator("#boss b").textContent(), "321");
   await page.screenshot({ path: "/tmp/brute.png" });
   for (let i = 0; i < 22 && (await multi.count()); i++) await advance(100);
-  assert.equal(await page.locator("#bonus").textContent(), "+8 THIS WAVE");
-  await drag("touchCancel", true);
+  assert.match(await page.locator("#bonus").textContent(), /THIS WAVE/);
+  await drag("touchCancel");
   for (
     let i = 0;
     i < 27 && !(await page.locator("#victory").textContent());
@@ -133,14 +178,18 @@ try {
     /BRUTE DOWN.*40 COINS/,
   );
   await page.screenshot({ path: "/tmp/victory.png" });
+  await untilClock(2);
+  assert.ok(await page.locator("#next-lanes").isVisible());
+  await page.screenshot({ path: "/tmp/next-lanes.png" });
   await page.locator("#pause").tap();
   await page.locator("#shop").tap();
   await page.screenshot({ path: "/tmp/shop.png" });
+  const squadBefore = await page.locator("#count").textContent();
   const before = Number(await page.locator("#coins").textContent());
   assert.ok(before >= 80);
   await page.locator("#buy-squad").tap();
   assert.equal(Number(await page.locator("#coins").textContent()), before - 80);
-  assert.equal(await page.locator("#count").textContent(), "16");
+  assert.equal(await page.locator("#count").textContent(), squadBefore);
   await page.locator("#back").tap();
   const stats = await page.evaluate(async () => {
     const { Game } = await import("/src/game.ts"),

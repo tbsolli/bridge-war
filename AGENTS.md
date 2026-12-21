@@ -25,3 +25,5 @@ Keep inventory, prices and weapon modifiers in src/progression.ts. The pause men
 Combat overlays and pooled coin animations live in src/feel.ts. The chord sequence, shockwave and overlays are original procedural work. Keep streaks cosmetic and respect reduced motion.
 
 Tank armor, blast rings, fireballs, pulse arcs and chain tones are original procedural assets. Damage is resolved in src/game.ts independently of visual sequencing. Chain reactions and cosmetic KO streaks are separate systems.
+
+The pulse and launcher attachments are original procedural geometry in src/view.ts. Use Game.enemyX, Game.gateX and Game.onGate for lane roles across waves and restarts.

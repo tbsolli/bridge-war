@@ -31,6 +31,8 @@ const count = el("#count"),
   level = el("#level"),
   clock = el("#clock"),
   bar = el("#wave i");
+const equipped = el("#equipped");
+const preview = el("#next-lanes");
 const boss = el("#boss"),
   notice = el("#notice"),
   hint = el("footer");
@@ -117,7 +119,7 @@ game.effect = (type, x, p, n, detail) => {
   }
   if (
     type === "fire" &&
-    x >= 0.5 &&
+    game.onGate &&
     game.gates[0]?.tier < 2 &&
     !reduced.matches
   ) {
@@ -151,6 +153,9 @@ function label(node: HTMLElement, value: string) {
 }
 function hud() {
   shop.sync();
+  equipped.hidden = game.weapon === "rifle" || game.tick >= 28 * HZ;
+  if (!equipped.hidden)
+    label(equipped, game.weapon.toUpperCase() + " · 1/" + game.interval);
   feel.draw();
   label(count, String(game.count));
   count.classList.toggle("boosted", game.temporary > 0n);
@@ -170,18 +175,22 @@ function hud() {
     let node = labels.get(g);
     if (!node) {
       node = document.createElement("div");
-      node.className = g.kind === 3 ? "gate multiplier" : "gate";
+      node.className = g.weapon
+        ? "gate weapon"
+        : g.kind === 3
+          ? "gate multiplier"
+          : "gate";
       node.innerHTML = '<b></b><div class="track"><i></i></div>';
       el("#gates").append(node);
       labels.set(g, node);
     }
-    const pt = scene.project(0.75, g.progress, 1.06);
+    const pt = scene.project(game.gateX, g.progress, 1.06);
     node.style.left = pt.x + "%";
     node.style.top = pt.y + "%";
     node.style.scale = String(0.91 + g.progress * 0.12);
     const text = g.kind === 2 && game.rate === 10 ? "MAX" : g.label;
     label(node.querySelector("b")!, text);
-    node.style.fontSize = (text.length > 4 ? 5.4 : 8) + "cqw";
+    node.style.fontSize = (g.weapon ? 4.15 : text.length > 4 ? 5.4 : 8) + "cqw";
     node.classList.toggle("full", g.tier === 2);
     node.querySelector("i")!.style.transform =
       "scaleX(" + Number((g.hits * 100n) / (2n * g.cost)) / 100 + ")";
@@ -190,21 +199,25 @@ function hud() {
   const warning = game.tick >= 18 * HZ && game.tick <= 20 * HZ;
   boss.hidden = !brute && !warning;
   if (warning) {
-    boss.style.left = "31%";
+    boss.style.left = game.enemyX < 0.5 ? "31%" : "69%";
     boss.style.top = "16%";
     label(boss.querySelector("b")!, String(game.rules.bossHP));
     boss.querySelector("i")!.style.transform = "scaleX(1)";
   }
   if (brute) {
-    const pt = scene.project(0.25, brute.progress, 5.5);
-    if (pt.y < 14) pt.x = 68;
+    const pt = scene.project(brute.x, brute.progress, 5.5);
+    if (pt.y < 14) pt.x = game.enemyX < 0.5 ? 68 : 32;
     boss.style.left = pt.x + "%";
     boss.style.top = Math.max(14, pt.y) + "%";
     label(boss.querySelector("b")!, String(brute.hp));
     boss.querySelector("i")!.style.transform =
       "scaleX(" + Number((brute.hp * 1000n) / brute.max) / 1000 + ")";
   }
-  notice.style.left = game.tick >= 28 * HZ ? "50%" : "70%";
+  const next = game.enemyLane(game.wave + 1);
+  preview.hidden = game.tick < 28 * HZ || next === game.enemyX;
+  preview.classList.toggle("reverse", next > 0.5);
+  notice.style.left =
+    game.tick >= 28 * HZ ? "50%" : game.enemyX < 0.5 ? "70%" : "30%";
   label(
     notice,
     game.tick >= 28 * HZ

@@ -231,6 +231,7 @@ footer span {
     0 0 4cqw #b391ff,
     inset 0 0 3cqw #9779ff;
 }
+.gate.weapon::before,
 .gate.multiplier::before {
   content: "THIS WAVE";
   position: absolute;
@@ -549,4 +550,69 @@ main:has(footer:not([style])) #streak {
   letter-spacing: 0.2cqw;
   padding: 1cqw 3cqw;
   color: #ffde74;
+}
+#next-lanes {
+  position: absolute;
+  top: 48%;
+  width: 100%;
+  text-align: center;
+  font-size: 3.7cqw;
+  letter-spacing: 0.15cqw;
+  pointer-events: none;
+}
+#next-lanes b {
+  background: #0a203b;
+  border-radius: 3cqw;
+  padding: 1.8cqw 4cqw;
+}
+#next-lanes div {
+  display: flex;
+  justify-content: center;
+  gap: 4cqw;
+  margin-top: 4cqw;
+}
+#next-lanes.reverse div {
+  flex-direction: row-reverse;
+}
+#next-lanes span {
+  width: 35cqw;
+  padding: 2.6cqw 0;
+  border: 0.55cqw solid #ff9b95;
+  border-radius: 2cqw;
+  background: #a62137;
+  box-shadow: 0 0.8cqw #121c3666;
+}
+#next-lanes span + span {
+  background: #0756bf;
+  border-color: #91faff;
+}
+
+.gate.weapon {
+  background: linear-gradient(#fff38e, #ffac23);
+  color: #472605;
+  border-color: #fff6aa;
+  text-shadow: 0 0.35cqw #ffffff62;
+  box-shadow:
+    0 0 0 0.65cqw #d5770c,
+    0 0 4cqw #ffba2a,
+    inset 0 0 2cqw #fff2ac;
+}
+.gate.weapon::before {
+  content: "WEAPON";
+  background: #894108;
+  color: #fff1b0;
+}
+.gate.weapon i {
+  background: #ffde54;
+}
+#equipped {
+  position: absolute;
+  bottom: 2.5%;
+  left: 3%;
+  color: #ffe385;
+  background: #102540ef;
+  border: 0.38cqw solid #ffd15d;
+  padding: 1.2cqw 1.7cqw;
+  border-radius: 2cqw;
+  font-size: 2.95cqw;
 }
