@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="8d7802b3293e2654">
+<html lang="en" data-release="04c03ac9a9187afc">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -8,8 +8,8 @@
     />
     <link rel="icon" href="data:," />
     <title>Bridge Watch</title>
-    <script type="module" crossorigin src="/bridge-war/assets/index-BQVuLwO1.js"></script>
-    <link rel="stylesheet" crossorigin href="/bridge-war/assets/index-DbIE_-2i.css">
+    <script type="module" crossorigin src="/bridge-war/assets/index-QjUQSqp3.js"></script>
+    <link rel="stylesheet" crossorigin href="/bridge-war/assets/index-BWokXsn_.css">
   </head>
   <body>
     <main>
@@ -34,7 +34,10 @@
           </div>
           <div class="track"><i></i></div>
         </div>
-        <button aria-label="Pause"></button>
+        <button id="wallet" aria-label="Open armory">
+          <span class="coin"></span><b id="coins">0</b>
+        </button>
+        <button id="pause" aria-label="Pause"></button>
       </header>
       <section id="gates"></section>
       <div id="boss" hidden>
@@ -47,10 +50,17 @@
         <div id="message"></div>
         <div id="options" hidden>
           <div id="record"></div>
+          <button id="shop">ARMORY</button>
           <button id="sound"></button>
           <button id="vibration"></button>
           <button id="update" aria-live="polite">UPDATE GAME</button>
           <button id="resume">RESUME</button>
+        </div>
+        <div id="armory" hidden>
+          <div id="balance"></div>
+          <div id="catalog"></div>
+          <div id="receipt" role="status"></div>
+          <button id="back">BACK</button>
         </div>
       </div>
     </main>
