@@ -11,6 +11,8 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 const buildEnd = 0.65,
   peakEnd = 0.92;
 export const bossAt = buildEnd * LENGTH;
+export const escortAt = bossAt - 4;
+export const armor = { hp: 3n, breach: 2n };
 export const finishRunway = peakEnd * LENGTH;
 export const gateBeats = [0, 22, 44, 66] as const;
 export const weaponBeat = 14;
@@ -54,7 +56,7 @@ function combatBudget(k: number, speed: number, density: number) {
     width,
     hp: redHP < sustainableHP ? redHP : sustainableHP,
     bossHP:
-      (321n * dps * BigInt(Math.min(235, 100 + 19 * k)) + base * 100n - 1n) /
+      (321n * dps * BigInt(Math.min(565, 100 + 46 * k)) + base * 100n - 1n) /
       (base * 100n),
   };
 }
@@ -108,6 +110,14 @@ export class StageCrescendoDirector {
       density:
         phase === "breather" ? 0 : this.baselineDensity * (1 + intensity),
     } as const;
+  }
+  // Armored vanguards face the squad after the opening gates.
+  armoredRow(index: number) {
+    const stride = this.stageIndex < 2 ? 4 : this.stageIndex < 4 ? 3 : 2;
+    return index >= 7 && (index - 7) % stride === 0;
+  }
+  get flankDistances() {
+    return this.stageIndex < 3 ? [bossAt + 1] : [bossAt + 1, bossAt + 9];
   }
   shardLines(mirrored = false) {
     return [17, 33, 49, 63, 81, 91, 100, 108].map((at, i) => ({

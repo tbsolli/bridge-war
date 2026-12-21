@@ -10,7 +10,7 @@ Drag horizontally to move. Your squad fires automatically. New enemies and gates
 
 A sector builds to 65%, peaks through 92%, then opens a clear runway to the Sector Firewall. Drag sideways to collect turquoise Data Shards on the road. Claim gates to build a combo. Losing soldiers resets the combo.
 
-Tap **Overclock** or press E when charged during peak. The three-second phase shield protects the squad from breaches and doubles shard pickups. Drag into either firewall portal to stack its mod for the run.
+Tap **Overclock** or press E when charged during peak. Watch the opposite lane during boss fights. Armored guards with white helmet stripes have triple HP and cost two soldiers if they get through. The three-second phase shield blocks infantry, halves brute damage rounded up and doubles shard pickups. Drag into either firewall portal to stack its mod for the run.
 
 Pause to check three rotating contracts, cycle unlocked trail, visor and badge sets, or toggle the debug HUD with **Debug** or D. Shards and cosmetics are stored on this device. Data Shards count toward contracts. The armory uses gold coins.
 

@@ -21,8 +21,8 @@ StageCrescendoDirector is pure. Index sectors from 1, sample normalized progress
 
 | Distance | Phase | Pattern |
 | --- | --- | --- |
-| 0–78 | Build | Speed climbs to 118%. Ground shards start at 17. Five advanced ranks plus pairs at 0, 7, 14 and then from 18 to below 71 every 4.6 / density units. Every fourth pair starting with pair five carries explosive tanks. |
-| 78–110.4 | Peak | Climb to 130%. Brute at 78. Alternate shard lines from 81. Overclock available. |
+| 0–78 | Build | Speed climbs to 118%. Ground shards start at 17. Five advanced ranks plus pairs at 0, 7, 14 and then from 18 to below 71 every 4.6 / density units. Every fourth pair starting with pair five carries explosive tanks. Starting with pair eight, two armored guards join the leading rank every fourth pair in sector one, every third in sectors two and three and every second thereafter. A pair with guards escorts the brute at 74. |
+| 78–110.4 | Peak | Climb to 130%. Brute at 78. A pair attacks the opposite lane at 79 and another at 87 from sector three onward. These pairs include two guards from sector two. Alternate shard lines from 81. Overclock available. |
 | 110.4–120 | Breather | Clear runway. Smoothly ease to 96%. Three bonus pickups worth five coins each. Choose the illuminated portal by lane. |
 
 Upgrade gates travel 20 units. Spawn small, large, rate and multiplier at distances 0, 22, 44 and 66. The first starts 40% down the route. The weapon starts one third down at 14. Carry permanent units, fire rate, run mods and unused charge through the Sector Firewall. Expire temporary soldiers and borrowed weapons. Defeat at zero resets the run after 60 ticks.
@@ -32,7 +32,7 @@ Upgrade gates travel 20 units. Spawn small, large, rate and multiplier at distan
 Slide at 2.94 deck widths per second with a six-tick lane cooldown. Only enemy breaches cost soldiers. The deck has no jump action or damaging obstacles.
 
 - Optional three-shard lines alternate sides at distances 17, 33, 49, 63, 81, 91, 100 and 108. The center shard is flanked by two others 0.8 units away. Collect by horizontal proximity. Claiming gates increases the shard combo. Losing soldiers resets it.
-- Charge 14 points per base shard. At 100 tap Overclock during peak for up to three seconds of breach protection and double shard pickups. End the shield on the clear runway.
+- Charge 14 points per base shard. At 100 tap Overclock during peak for up to three seconds of infantry protection, half brute damage rounded up and double shard pickups. End the shield on the clear runway.
 - Each portal offers one deterministic stack. Mag-Coil extends pull, Ghost-Frame increases shard bonuses, Capacitor accelerates charge and Shock-Boot reduces the lane cooldown by one tick per stack down to one tick. Reset stacks on defeat.
 - Contracts rotate between collecting shards, gate claims, maintaining a combo through peak, max-tier gates, tank detonations and Overclock activation. Retain the original save IDs for unlocked cosmetics.
 - Three rotating sector contracts award local trail, visor and badge sets. Keep earned cosmetics, equipment and Data Shards in bridge.skyway.v1. Reset partial contract progress at sector boundaries. Keep store purchases separate.
@@ -45,7 +45,7 @@ Slide at 2.94 deck widths per second with a six-tick lane cooldown. Only enemy b
 3. If an enemy leads the selected lane, spend direct damage in that lane nearest first, one HP per shot. Each shot stops on impact. Assign remaining shots to the next living target, discarding unused damage. Remove kills immediately. Enemies march independently without blocking each other.
 4. If a gate leads the selected lane or ties the front enemy, all shots charge that gate. Empty volleys and gate shots do not advance weapon cadence. A full gate absorbs excess shots. A volley never hits both lanes.
 5. Detect a crossing when the leading edge moves from above to at or below the squad line, even if it skips over the line. Claim a gate once if the center is in that specific gate’s lane that tick, otherwise discard it. Sweeping into the gate lane during the final half unit of gate overlap also claims it immediately. A last-tick shot can upgrade the claim. New soldiers fire starting with the next volley.
-6. The squad defends the whole bridge. Each surviving regular crossing costs one soldier regardless of lane. A brute crossing costs one soldier per 10 remaining HP, rounded up. Remove each crossing enemy once and clamp losses at zero. A killing volley on the crossing tick prevents damage.
+6. The squad defends the whole bridge. Each surviving regular crossing costs one soldier regardless of lane. Armored guards have triple regular HP and cost two soldiers per crossing. A brute crossing costs one soldier per 10 remaining HP, rounded up. Overclock blocks infantry including guards and changes the brute divisor to 20. Remove each crossing enemy once and clamp losses at zero. A killing volley on the crossing tick prevents damage.
 
 ## Gate progression
 
@@ -68,14 +68,14 @@ Batch damage and gate hits mathematically. Never allocate one projectile or run 
 
 ## Difficulty
 
-For wave N let k = N − 1. Estimate pre-multiplier DPS D = (8 + 6N) × min(10, 4 + N). This assumes tier 1 on both additive gates and the fire-rate gate each wave, with no losses. The benchmark is independent of actual upgrades. Boss pressure rises by 19 percentage points per wave up to 235%. Scale the HP budget of a pair of dense ranks by I, the baseline interval in milliseconds, equal to floor(1000 × min(1, 4.6 / (baseline speed × baseline density))). This limits baseline damage demand to 110% of benchmark DPS before the intra-sector climb. Use chain reactions and weapon specials to recover firing time. Keep gate distances fixed.
+For wave N let k = N − 1. Estimate pre-multiplier DPS D = (8 + 6N) × min(10, 4 + N). This assumes tier 1 on both additive gates and the fire-rate gate each wave, with no losses. The benchmark is independent of actual upgrades. Boss pressure rises by 46 percentage points per wave up to 565%. Scale the HP budget of a pair of dense ranks by I, the baseline interval in milliseconds, equal to floor(1000 × min(1, 4.6 / (baseline speed × baseline density))). This limits baseline damage demand to 110% of benchmark DPS before armor, reinforcements and the intra-sector climb. Use chain reactions and weapon specials to recover firing time. Keep gate distances fixed.
 
 | Parameter | Rule | Wave 1 | Wave 5 |
 | --- | --- | --- | --- |
 | Reds per row | min(12, 5 + floor(k/2)) | 5 | 7 |
 | HP per red | min(ceil(4 × 1.5^k), floor(D × I × min(110,80+4k) / (200000 × row width))) | 4 | 17 |
 | Regular travel distance | 19 | 19 | 19 |
-| Brute HP | ceil(321 × D × min(235,100+19k) / 7000) | 321 | 2761 |
+| Brute HP | ceil(321 × D × min(565,100+46k) / 7000) | 321 | 4455 |
 | Brute travel distance | 31 | 31 | 31 |
 
 Spread each row across the enemy lane. Resolve crossings on the first tick that reaches the line. Track breaches, gate tiers, squad size and brute kill time by wave. Compare staying left, staying right and alternating lanes. Tune for a survivable first wave with deliberate switching and increasing pressure in later waves. Check for runaway multiplier growth over extended runs.
@@ -180,3 +180,7 @@ For HQ gear only, gold gates boost the equipped weapon by 1–3 for the sector. 
 - Ten persistent achievements use lifetime kills, bosses, claims, chains, sectors and buildings. Statistics start with this release. Each achievement pays armory coins once on claim. Keep achievement IDs stable in the ordered list.
 
 All 43 simulation tests and the production build passed. Ten-sector maximum-rank replays at one and two ticks per frame matched with 93 survivors for minigun and 95 each for laser and lightning. Chromium checked 396 × 880 and 360 × 600, pause, cancellation, restart, purchases, a single medal payout, update and retained building, weapon and claim state. A separate 390 × 844 test equipped and deployed all three max-rank guns. The 340-unit stress scene retained nine calls. Physical phone performance, vibration and sound mix remain unverified.
+
+## Armored reinforcements and boss pressure
+
+All 46 simulation tests and the production build passed. The fixed lane-switch strategy without Overclock previously cleared 20 sectors with each rank-five HQ weapon and no recruit or rate upgrades. It now falls in sector 9 with minigun, 8 with laser and 6 with lightning. A timed starter run cleared sector one with 14 soldiers. Chromium passed touch, pause, restart, purchase and update checks. The stress scene included 30 guards among 340 units plus 80 bullets in 10 draw calls. Physical phone performance remains unverified.

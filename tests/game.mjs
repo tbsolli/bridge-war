@@ -112,10 +112,10 @@ test("opening gate reachable, boss and rollover", () => {
   assert.deepEqual(difficulty(4), {
     hp: 17n,
     width: 7,
-    bossHP: 2761n,
+    bossHP: 4455n,
   });
 });
-test("ten-wave strategy replays match across frame grouping", () => {
+test("fixed strategy replays match across frame grouping", () => {
   for (const strategy of ["left", "right", "switch"]) {
     function replay(group) {
       const g = new Game();
@@ -135,7 +135,7 @@ test("ten-wave strategy replays match across frame grouping", () => {
     const result = replay(1);
     console.log(strategy, result);
     assert.deepEqual(result, replay(2));
-    if (strategy === "switch") assert.equal(result[0], 8);
+    if (strategy === "switch") assert.equal(result[0], 6);
     else assert.equal(result[0], 1);
   }
 });
@@ -203,7 +203,7 @@ test("boss pressure and dense rank budgets scale with wave", () => {
   for (let wave = 1; wave <= 100; wave++) {
     const dps = expectedDps(wave);
     const { bossHP, hp, width } = difficulty(wave - 1);
-    const budget = 321n * dps * BigInt(Math.min(235, 100 + 19 * (wave - 1)));
+    const budget = 321n * dps * BigInt(Math.min(565, 100 + 46 * (wave - 1)));
     assert.ok(bossHP * 7000n >= budget && (bossHP - 1n) * 7000n < budget);
     assert.ok(hp * BigInt(2 * width) * 10n <= 11n * dps);
   }
@@ -294,7 +294,7 @@ test("special volleys do not charge on the gate lane or boost gate damage", () =
   }
 });
 
-test("ten-wave fully upgraded runs stay within the additive and multiplier budgets", () => {
+test("fully upgraded runs stay within the additive and multiplier budgets", () => {
   for (const weapon of ["pulse", "rocket"]) {
     const profile = new Profile();
     profile.coins = 3000;
@@ -308,7 +308,7 @@ test("ten-wave fully upgraded runs stay within the additive and multiplier budge
       assert.ok(g.count <= 2n * BigInt(11 + 9 * g.wave));
       assert.ok(g.rate <= 10);
     }
-    assert.equal(g.wave, 11);
+    assert.equal(g.wave, weapon === "pulse" ? 7 : 6);
     console.log(weapon, g.count, g.rate);
   }
 });
@@ -882,7 +882,7 @@ test("rocket-triggered tanks extend a blast beyond standard tank range", () => {
   assert.equal(g.enemies[4].hp, 0n);
   assert.equal(g.profile.stats.kills, g.kills);
 });
-test("HQ loadouts replay ten sectors identically with different presentation rates", () => {
+test("HQ loadouts replay until defeat identically with different presentation rates", () => {
   for (const id of techs) {
     function replay(group) {
       const g = workshop(id, 5);
@@ -903,6 +903,47 @@ test("HQ loadouts replay ten sectors identically with different presentation rat
     }
     const result = replay(1);
     assert.deepEqual(replay(2), result);
+    assert.equal(result[0], { minigun: 9, laser: 8, tesla: 6 }[id]);
     console.log(id, result[0], result[2]);
+  }
+});
+
+test("boss escorts have two armored guards and each breach only costs two once", () => {
+  const g = new Game();
+  g.distance = 74;
+  g.schedule();
+  g.enemies = g.enemies.filter((e) => e.armored);
+  assert.deepEqual(
+    g.enemies.map((e) => e.hp),
+    [12n, 12n],
+  );
+  g.distance = 75;
+  g.fire = 0;
+  for (const e of g.enemies) e.progress = 1;
+  g.step();
+  assert.equal(g.count, 4n);
+  g.step();
+  assert.equal(g.count, 4n);
+});
+test("reinforcements flank the brute and intensify in sector three", () => {
+  const g = new Game();
+  assert.deepEqual(g.flanks, [79]);
+  assert.deepEqual(new StageCrescendoDirector(3).flankDistances, [79, 87]);
+  g.distance = 79;
+  g.schedule();
+  assert.equal(g.enemies.length, 10);
+  assert.ok(g.enemies.every((e) => e.x < 0.5 !== g.enemyX < 0.5));
+});
+test("Overclock blocks infantry but only halves brute pressure", () => {
+  for (const shield of [0, 60]) {
+    const g = new Game();
+    g.distance = 100;
+    g.count = 100n;
+    g.fire = 0;
+    g.spawn(true, 1);
+    g.spawn(false, 1, false, g.enemyX, true);
+    g.shield = shield;
+    g.step();
+    assert.equal(g.count, shield ? 83n : 60n);
   }
 });

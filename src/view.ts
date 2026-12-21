@@ -14,6 +14,7 @@ function model(
   explosive = false,
   weapon = "rifle",
   rank = 0,
+  armored = false,
 ) {
   const parts: T.BufferGeometry[] = [];
   function part(
@@ -105,6 +106,17 @@ function model(
   if (!blue) {
     part(boss ? 0xffc552 : 0xa31127, 0, 1.21, 0, 0.085, 0.04, 0.31);
     part(0x391d35, 0, 0.49, 0.217, 0.33, 0.14, 0.04);
+  }
+  if (armored) {
+    for (const side of [-1, 1]) {
+      part(0x141c38, side * 0.36, 0.71, 0, 0.29, 0.5, 0.61);
+      part(0xee2647, side * 0.36, 0.95, 0, 0.26, 0.12, 0.58);
+    }
+    part(0x202943, 0, 1.16, 0, 0.65, 0.19, 0.63);
+    part(0xe6fbff, 0, 1.27, 0, 0.15, 0.05, 0.6);
+    part(0x101426, 0, 0.59, 0.33, 0.82, 0.65, 0.16);
+    part(0xff2851, 0, 0.84, 0.42, 0.75, 0.11, 0.05);
+    part(0xe6fbff, 0, 0.64, 0.42, 0.38, 0.07, 0.05);
   }
   if (explosive) {
     for (const sign of [-1, 1]) {
@@ -314,6 +326,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
   ring.rotation.x = -Math.PI / 2;
   ring.visible = false;
   scene.add(ring);
+  const guards = pool(model(false, false, false, "rifle", 0, true), 64, paint);
   const tanks = pool(model(false, false, true), 32, paint);
   const waves = pool(
     new T.RingGeometry(0.9, 1, 28).rotateX(-Math.PI / 2),
@@ -332,6 +345,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     shots,
     trim,
     tanks,
+    guards,
     waves,
     flames,
     bolts,
@@ -587,6 +601,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       s: number,
       i: number,
       explosive = false,
+      armored = false,
     ) {
       const boss = s > 2;
       const phase = time * (boss ? 7 : 15) + i * 1.7;
@@ -626,7 +641,15 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         );
       }
       shadows.add(x + 0.09 * s, 0.05, z - 0.06 * s, 0.87 * s, 1, 0.72 * s);
-      const group = blue ? blues : boss ? brute : explosive ? tanks : reds;
+      const group = blue
+        ? blues
+        : boss
+          ? brute
+          : armored
+            ? guards
+            : explosive
+              ? tanks
+              : reds;
       const recoil = reduced.matches
         ? 0
         : blue
@@ -652,6 +675,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         e.boss ? 3.65 : Math.min(0.97, 5 / game.rules.width),
         i,
         e.explosive,
+        e.armored,
       );
     }
     const n = visible(game.count),
@@ -869,7 +893,9 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       tanks: tanks.mesh.count,
       bursts: waves.mesh.count,
       arcs: bolts.mesh.count,
+      guards: guards.mesh.count,
       units:
+        guards.mesh.count +
         tanks.mesh.count +
         reds.mesh.count +
         blues.mesh.count +

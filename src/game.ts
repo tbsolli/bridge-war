@@ -31,6 +31,8 @@ import {
   redTravel,
   bossTravel,
   bossAt,
+  escortAt,
+  armor,
   shardLead,
   finishRunway,
 } from "./StageCrescendoDirector.ts";
@@ -47,6 +49,7 @@ export type Enemy = {
   max: bigint;
   boss: boolean;
   explosive: boolean;
+  armored: boolean;
 };
 export const overdrive = { charges: 3, divisor: 4n };
 export const blast = { tank: 1.35, rocket: 1.85, arc: 3 };
@@ -144,6 +147,7 @@ export class Game {
     return this.stage.tension;
   }
   rows = this.director.rows();
+  flanks = this.director.flankDistances;
   lines: ReturnType<StageCrescendoDirector["shardLines"]>;
   shards: { at: number; x: number }[] = [];
   journal = startSector(1, readSave(null));
@@ -284,20 +288,30 @@ export class Game {
   gates: Gate[] = [];
   rules = this.director.combat;
   effect: Effect = () => {};
-  spawn(boss = false, offset = 0, charged = false, center = this.enemyX) {
+  spawn(
+    boss = false,
+    offset = 0,
+    charged = false,
+    center = this.enemyX,
+    vanguard = false,
+  ) {
     const d = this.rules,
       w = boss ? 1 : d.width,
       hp = boss ? d.bossHP : d.hp;
-    for (let i = 0; i < w; i++)
+    for (let i = 0; i < w; i++) {
+      const armored = vanguard && (i === 1 || i === w - 2);
+      const health = armored ? armor.hp * hp : hp;
       this.enemies.push({
         x: center + (center < 0.5 ? 1 : -1) * 0.42 * ((i + 0.5) / w - 0.5),
         progress: offset,
         speed: 1 / (boss ? bossTravel : redTravel),
-        hp,
-        max: hp,
+        hp: health,
+        max: health,
+        armored,
         boss,
         explosive: charged && !boss && i === Math.floor(w / 2),
       });
+    }
   }
   schedule(end = this.distance + this.stage.speed / HZ) {
     const due = (at: number) => this.distance <= at && at < end;
@@ -307,7 +321,13 @@ export class Game {
     for (const [i, at] of this.rows.entries())
       if (due(at)) {
         const pair = i >= 4 && i % 4 === 0;
-        this.spawn(false, 0, pair, this.sideAt(at));
+        this.spawn(
+          false,
+          0,
+          pair,
+          this.sideAt(at),
+          this.director.armoredRow(i),
+        );
         this.spawn(false, -0.054, pair, this.sideAt(at));
       }
     for (const line of this.lines)
@@ -336,7 +356,17 @@ export class Game {
       gate.age = 120;
       this.gates.push(gate);
     }
+    if (due(escortAt)) {
+      this.spawn(false, 0, false, this.enemyX, true);
+      this.spawn(false, -0.054);
+    }
     if (due(bossAt)) this.spawn(true);
+    for (const at of this.flanks)
+      if (due(at)) {
+        const side = 1 - this.sideAt(bossAt);
+        this.spawn(false, 0, false, side, this.wave >= 2);
+        this.spawn(false, -0.054, false, side);
+      }
     const kind = gateBeats.findIndex(due);
     if (kind >= 0) {
       const gate = new Gate(
@@ -602,8 +632,11 @@ export class Game {
       loss = 0n;
     for (const e of this.enemies) {
       if (!e.hp) continue;
-      if (e.progress >= 1 - 1e-9) loss += e.boss ? (e.hp + 9n) / 10n : 1n;
-      else this.enemies[kept++] = e;
+      if (e.progress >= 1 - 1e-9) {
+        if (e.boss)
+          loss += this.shield ? (e.hp + 19n) / 20n : (e.hp + 9n) / 10n;
+        else if (!this.shield) loss += e.armored ? armor.breach : 1n;
+      } else this.enemies[kept++] = e;
     }
     this.enemies.length = kept;
     while (this.shards.length && this.shards[0].at <= this.distance) {
@@ -624,7 +657,7 @@ export class Game {
         this.effect("pickup", coin.x, 1, 5);
       }
     }
-    if (this.shield) loss = 0n;
+
     if (loss) {
       this.combo = 0;
       if (this.stage.phase === "peak") this.cleanPeak = false;
@@ -655,6 +688,7 @@ export class Game {
       this.journal = startSector(this.wave, this.journal.save);
       this.distance = 0;
       this.rows = this.director.rows();
+      this.flanks = this.director.flankDistances;
       this.lines = this.director.shardLines(this.mirrored);
       this.rules = this.director.combat;
       this.effect("finish", 0.5, 1, this.wave, mods[choice].name);

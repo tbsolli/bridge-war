@@ -218,7 +218,8 @@ try {
     document.querySelector("main").append(c);
     const scene = view(c, g);
     g.count = 1000n;
-    for (let i = 0; i < 60; i++) g.spawn(false, i / 60);
+    for (let i = 0; i < 60; i++)
+      g.spawn(false, i / 60, false, g.enemyX, i % 4 === 0);
     scene.effect("fire", 0.25, 0, 40);
     scene.draw(0.1);
     const crowd = scene.stats();
@@ -241,6 +242,7 @@ try {
   assert.equal(stats.bursts, 2);
   assert.ok(stats.arcs > 0);
   assert.equal(stats.units, 340);
+  assert.equal(stats.guards, 30);
   assert.ok(stats.bullets >= 40);
   assert.ok(stats.calls < 15);
   // Simulate a stale tab and confirm the actual navigation preserves settings.
