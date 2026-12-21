@@ -84,5 +84,9 @@ export function feedback() {
     if (preferences.vibration && (heavy || type === "claim" || type === "loss"))
       navigator.vibrate?.(heavy ? 40 : type === "loss" ? 23 : 12);
   };
-  return { enable, play };
+  function special(rocket: boolean) {
+    if (rocket) tone(152, 31, 0.36, 0.18, 0, "triangle");
+    else tone(1100, 260, 0.135, 0.054);
+  }
+  return { enable, play, special };
 }

@@ -204,3 +204,98 @@ test("visual and audio event consumption leaves simulation unchanged", () => {
   withFeedback.effect = silent.effect;
   assert.deepEqual(withFeedback, silent);
 });
+
+import { Profile } from "../src/progression.ts";
+test("kills award coins once, breaches give nothing, purchases survive a restart", () => {
+  const g = new Game();
+  g.tick = 1;
+  g.count = 321n;
+  g.spawn(true);
+  g.step();
+  assert.equal(g.profile.coins, 40);
+  g.spawn(false, 1);
+  g.x = g.target = 0.75;
+  g.step();
+  assert.equal(g.profile.coins, 40);
+  assert.equal(g.profile.select("squad"), false);
+  g.profile.coins = 80;
+  assert.ok(g.profile.select("squad"));
+  assert.equal(g.profile.coins, 0);
+  assert.equal(g.count, 316n);
+  g.failed = 1;
+  g.step();
+  assert.equal(g.count, 9n);
+  assert.equal(g.profile.levels.squad, 1);
+});
+test("shop bounds and stored data validation", () => {
+  assert.deepEqual(Profile.read("{"), new Profile());
+  assert.deepEqual(
+    Profile.read('{"coins":-3,"levels":{"squad":6},"equipped":"rocket"}'),
+    new Profile(),
+  );
+  const p = new Profile();
+  p.coins = 3000;
+  for (const id of [
+    "squad",
+    "squad",
+    "squad",
+    "speed",
+    "speed",
+    "pulse",
+    "rocket",
+  ])
+    assert.ok(p.select(id));
+  const balance = p.coins;
+  assert.ok(!p.select("speed") && !p.select("squad"));
+  assert.ok(p.select("pulse"));
+  assert.equal(p.coins, balance);
+  const game = new Game(Profile.read(JSON.stringify(p)));
+  assert.equal(game.count, 11n);
+  assert.equal(game.rate, 5);
+  assert.equal(game.weapon, "pulse");
+});
+test("special volleys do not charge on the gate lane or boost gate damage", () => {
+  for (const [id, period, damage] of [
+    ["pulse", 5, 12n],
+    ["rocket", 8, 16n],
+  ]) {
+    const g = new Game();
+    g.profile.coins = 650;
+    g.profile.select(id);
+    g.failed = 1;
+    g.step();
+    g.spawn(true);
+    for (let i = 1; i < period; i++) g.volley();
+    const prev = g.enemies[0].hp;
+    g.x = 0.75;
+    g.gates.push(new Gate(0, 8n));
+    g.volley();
+    assert.equal(g.gates[0].hits, 8n);
+    assert.equal(g.special, false);
+    g.x = 0.25;
+    g.volley();
+    assert.equal(prev - g.enemies[0].hp, damage);
+  }
+});
+
+test("ten-wave fully upgraded runs stay within the additive and multiplier budgets", () => {
+  for (const weapon of ["pulse", "rocket"]) {
+    const profile = new Profile();
+    profile.coins = 3000;
+    for (const key of ["squad", "squad", "squad", "speed", "speed", weapon])
+      profile.select(key);
+    const g = new Game(profile);
+    for (let i = 0; i < 18000; i++) {
+      g.target = [3.6, 12, 18, 23].some(
+        (t) => g.tick / 60 < t && g.tick / 60 > t - 1.2,
+      )
+        ? 0.75
+        : 0.25;
+      g.step();
+      assert.ok(g.count <= 2n * BigInt(11 + 9 * g.wave));
+      assert.ok(g.rate <= 10);
+    }
+    assert.equal(g.wave, 11);
+    console.log(weapon, g.count, g.rate);
+  }
+});

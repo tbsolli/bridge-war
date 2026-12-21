@@ -33,7 +33,10 @@
           </div>
           <div class="track"><i></i></div>
         </div>
-        <button aria-label="Pause"></button>
+        <button id="wallet" aria-label="Open armory">
+          <span class="coin"></span><b id="coins">0</b>
+        </button>
+        <button id="pause" aria-label="Pause"></button>
       </header>
       <section id="gates"></section>
       <div id="boss" hidden>
@@ -46,10 +49,17 @@
         <div id="message"></div>
         <div id="options" hidden>
           <div id="record"></div>
+          <button id="shop">ARMORY</button>
           <button id="sound"></button>
           <button id="vibration"></button>
           <button id="update" aria-live="polite">UPDATE GAME</button>
           <button id="resume">RESUME</button>
+        </div>
+        <div id="armory" hidden>
+          <div id="balance"></div>
+          <div id="catalog"></div>
+          <div id="receipt" role="status"></div>
+          <button id="back">BACK</button>
         </div>
       </div>
     </main>

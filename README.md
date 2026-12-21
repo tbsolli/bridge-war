@@ -31,3 +31,7 @@ For automatic deployment from main, a repository administrator must select GitHu
 ## Updating an open tab
 
 Pause and tap **Update game**. A newer build starts a fresh run in the same tab. The best wave and preferences stay on the device. If the current build is already installed or the network check fails, resume the paused run. Returning to play cancels a pending check.
+
+## Armory
+
+Tap the gold coin counter or choose Armory while paused. Earn coins from kills and spend them on recruits, starting fire rate, the pulse rifle or the rocket launcher. Weapons unlock permanently and switching is free. Purchases and equipment changes activate at the next run, after defeat or a page reload. Progress is stored in the current browser on this device.

@@ -65,7 +65,7 @@ try {
   assert.ok(await page.locator("#overlay").isVisible());
   await advance(1100);
   assert.equal(await page.locator("#count").textContent(), "8");
-  await page.locator("header button").tap();
+  await page.locator("#pause").tap();
   await page.locator("#sound").tap();
   assert.equal(
     await page.locator("#sound").getAttribute("aria-pressed"),
@@ -111,7 +111,15 @@ try {
   await advance(1200);
   assert.equal(await page.locator("#boss b").textContent(), "321");
   await page.screenshot({ path: "/tmp/brute.png" });
-  await page.locator("header button").tap();
+  await page.locator("#pause").tap();
+  await page.locator("#shop").tap();
+  await page.screenshot({ path: "/tmp/shop.png" });
+  const before = Number(await page.locator("#coins").textContent());
+  assert.ok(before >= 80);
+  await page.locator("#buy-squad").tap();
+  assert.equal(Number(await page.locator("#coins").textContent()), before - 80);
+  assert.equal(await page.locator("#count").textContent(), "8");
+  await page.locator("#back").tap();
   const stats = await page.evaluate(async () => {
     const { Game } = await import("/src/game.ts"),
       { view } = await import("/src/view.ts");
@@ -140,6 +148,12 @@ try {
     "off",
   );
   assert.equal(await page.getAttribute("html", "data-release"), "dev");
+  await advance(100);
+  assert.equal(await page.locator("#count").textContent(), "9");
+  await page.locator("#wallet").tap();
+  assert.ok(await page.locator("#armory").isVisible());
+  assert.match(await page.locator("#buy-squad b").textContent(), /1\/3/);
+  console.log("Passed shop purchase and persistent starting squad");
   console.log("Passed update, retry, reload and local preferences");
   console.log("Passed portrait, pause, touch cancellation and gate charge");
 } finally {

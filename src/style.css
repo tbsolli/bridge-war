@@ -299,3 +299,125 @@ footer span {
 #options #update:disabled {
   opacity: 0.7;
 }
+#overlay {
+  padding-top: 39%;
+}
+#overlay.shopping {
+  padding-top: 25%;
+  background: #06182eee;
+}
+#options #shop {
+  background: #114866;
+  border-color: #57e5ff;
+  color: #a2f5ff;
+}
+#options #resume {
+  margin-top: 4cqw;
+}
+#record {
+  margin-bottom: 4cqw;
+}
+header {
+  gap: 1.7cqw;
+}
+#wave {
+  padding-inline: 1.65cqw;
+  font-size: 3.6cqw;
+}
+#team {
+  min-width: 18cqw;
+  gap: 1cqw;
+  padding-inline: 1.4cqw;
+}
+#team svg {
+  width: 6cqw;
+}
+#wallet {
+  flex-direction: column;
+  width: 15cqw;
+  color: #ffdb64;
+  gap: 0.3cqw;
+}
+#wallet:before,
+#wallet:after,
+#armory button:before,
+#armory button:after {
+  display: none;
+}
+.coin,
+#catalog .priced span:before {
+  content: "";
+  display: inline-block;
+  width: 4.5cqw;
+  height: 4.5cqw;
+  border-radius: 50%;
+  border: 0.55cqw solid #ffeb88;
+  background: #ffbb19;
+  box-shadow:
+    inset 0 0.5cqw #db8713,
+    0 0.5cqw #b66113;
+}
+#balance {
+  font-size: 5cqw;
+  color: #ffda56;
+  margin: 1.5cqw 0 5cqw;
+}
+#armory {
+  letter-spacing: 0.1cqw;
+  text-shadow: none;
+}
+#armory button {
+  border-radius: 3cqw;
+  color: white;
+  margin: 1.9cqw auto;
+  border: 0.4cqw solid #396285;
+  background: #143454;
+  width: 88%;
+  height: 16cqw;
+  font: bold 4.4cqw Arial;
+  padding: 0 4cqw;
+}
+#catalog button {
+  text-align: left;
+  justify-content: space-between;
+}
+#catalog small {
+  display: block;
+  color: #b2ccde;
+  font-size: 3.35cqw;
+  margin-top: 0.8cqw;
+  font-weight: normal;
+}
+#catalog span {
+  display: flex;
+  align-items: center;
+  gap: 1.3cqw;
+  color: #ffdd63;
+  font-size: 3.8cqw;
+}
+#catalog .priced span:before {
+  width: 3cqw;
+  height: 3cqw;
+}
+#catalog button:disabled span {
+  color: #a3bacf;
+}
+#catalog button.active {
+  border-color: #4aeaef;
+  background: #124a61;
+}
+#catalog button.active span {
+  color: #63f6fa;
+}
+#armory #back {
+  width: 52%;
+  height: 12cqw;
+  background: #ffcf4c;
+  color: #132744;
+  border-color: #fff09c;
+}
+#receipt {
+  font-size: 3.65cqw;
+  margin: 4cqw 0;
+  color: #b9edff;
+}

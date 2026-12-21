@@ -19,3 +19,5 @@ Use Node 24 and npm. Run `npm ci` to install the locked dependencies and `npm ru
 The game rules live in src/game.ts. Browser input and the HUD live in src/main.ts. All geometry, shaders and effects are original procedural work in src/view.ts. The HUD uses CSS and inline SVG. No external art, fonts or audio are required.
 
 The sound effects in src/feedback.ts are synthesized locally with Web Audio oscillators. The animated boots, brute armor, muzzle flashes, bridge details and water shader are original procedural additions. The browser test uses Playwright's virtual clock. Set GAME_URL to test on a different local Vite port.
+
+Keep inventory, prices and weapon modifiers in src/progression.ts. The pause menu and local persistence adapter live in src/armory.ts. The rocket, smoke trail, pulse effects, coin icon and weapon sounds are original procedural assets.

@@ -1,3 +1,4 @@
+import { armory } from "./armory.ts";
 import { setupUpdate } from "./update.ts";
 import { feedback } from "./feedback.ts";
 import { Game, Gate, clamp, HZ, WAVE } from "./game.ts";
@@ -5,9 +6,11 @@ import { view } from "./view.ts";
 
 const el = (s: string) => document.querySelector<HTMLElement>(s)!;
 const main = el("main"),
-  pause = el("button"),
+  pause = el("#pause"),
   overlay = el("#overlay");
-const game = new Game(),
+const shop = armory(() => fx.play("claim", 0, 0, 1));
+let shopping = false;
+const game = new Game(shop.profile),
   scene = view(document.querySelector("canvas")!, game);
 const fx = feedback(),
   reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -44,6 +47,7 @@ function setPaused(value: boolean) {
   cancel();
   paused = value;
   if (!value) {
+    shopping = false;
     resetUpdate();
     fx.enable();
   }
@@ -52,6 +56,16 @@ function setPaused(value: boolean) {
   last = performance.now();
   hud();
 }
+el("#shop").onclick = el("#wallet").onclick = () => {
+  resetUpdate();
+  shopping = true;
+  setPaused(true);
+  shop.render();
+};
+el("#back").onclick = () => {
+  shopping = false;
+  hud();
+};
 pause.onclick = () => setPaused(!paused);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) setPaused(true);
@@ -61,7 +75,7 @@ main.onpointerdown = (e) => {
     paused ||
     game.failed ||
     pointer !== undefined ||
-    pause.contains(e.target as Node)
+    (e.target as Element).closest("button")
   )
     return;
   fx.enable();
@@ -84,7 +98,8 @@ main.onpointerup =
     };
 game.effect = (type, x, p, n) => {
   scene.effect(type, x, p, n);
-  fx.play(type, x, p, n);
+  if (type === "fire" && game.special) fx.special(game.weapon === "rocket");
+  else fx.play(type, x, p, n);
   if (!reduced.matches && (type === "loss" || (type === "hit" && n >= 20))) {
     main.animate(
       [
@@ -115,6 +130,7 @@ function label(node: HTMLElement, value: string) {
   if (node.textContent !== value) node.textContent = value;
 }
 function hud() {
+  shop.sync();
   label(count, String(game.count));
   count.classList.toggle("boosted", game.temporary > 0n);
   count.style.fontSize = Math.min(6, 27 / count.textContent!.length) + "cqw";
@@ -173,7 +189,12 @@ function hud() {
   label(
     notice,
     game.tick >= 28 * HZ
-      ? game.kills + " KILLS  ·  " + game.losses + " LOST"
+      ? game.kills +
+          " KILLS  ·  " +
+          game.losses +
+          " LOST · +" +
+          game.waveCoins +
+          " COINS"
       : game.tick >= 18 * HZ && game.tick < 20 * HZ
         ? "BRUTE"
         : "",
@@ -185,9 +206,11 @@ function hud() {
       localStorage.setItem("bridge.best", String(best));
     } catch {}
   }
-  options.hidden = !paused;
+  options.hidden = !paused || shopping;
+  shop.panel.hidden = !shopping;
+  overlay.classList.toggle("shopping", shopping);
   if (paused) label(record, "BEST WAVE  " + best);
-  label(message, paused ? "PAUSED" : "SQUAD DOWN");
+  label(message, shopping ? "ARMORY" : paused ? "PAUSED" : "SQUAD DOWN");
   if (game.failed) cancel();
   if (game.tick > 5 * HZ) hint.style.opacity = "0";
 }

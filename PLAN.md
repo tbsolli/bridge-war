@@ -99,3 +99,12 @@ The production build and 11 simulation tests passed, including an identical full
 
 A production build carries a release ID derived from the HTML and Vite asset names. Check the published HTML without using the HTTP cache. Only navigate on a different valid release. Preserve local preferences and the best wave across updates. The active run restarts on a version change. Resume cancels a pending request.
 Chromium verified same-version checks, a simulated HTTP 503, navigation from a stale tab and preservation of the sound preference. All 11 simulation tests passed.
+
+## Milestone 3 — armory and progression
+
+Award one coin for a regular kill or 40 for a brute. Breaches earn nothing. Coins and purchases persist in local browser storage. Opening the wallet or the pause menu stops combat. Apply the selected loadout at run creation, including the automatic restart after defeat. Wave transitions preserve the active loadout.
+
+- Recruits cost 80, 220 and 480 coins. Each adds one starting soldier, up to 11.
+- Rapid fire costs 150 and 420 coins. Each level adds half a starting volley per second, up to five. The in-run limit remains ten.
+- The service rifle is free. The pulse rifle costs 320 and adds half the squad damage, rounded down, every fifth left-lane volley. The rocket launcher costs 650 and doubles every eighth left-lane volley. Equip one weapon at a time. Right-lane volleys cannot trigger or advance specials.
+- Across ten waves with identical switching, the starting loadout retained 89 soldiers and both fully upgraded loadouts retained 95. All 15 simulation tests and the production build passed. Chromium verified purchase, affordability, pause, persistent squad size after a version change and 340 units with nine draw calls. Device performance and audio remain unverified.

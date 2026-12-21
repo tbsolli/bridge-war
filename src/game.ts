@@ -1,3 +1,4 @@
+import { Profile, weapons, reward, type Weapon } from "./progression.ts";
 export const HZ = 60,
   WAVE = 30 * HZ;
 export const visible = (count: bigint) => Number(count > 40n ? 40n : count);
@@ -79,6 +80,17 @@ export type Effect = (
   n: number,
 ) => void;
 export class Game {
+  profile: Profile;
+  weapon: Weapon;
+  volleyIndex = 0;
+  special = false;
+  waveCoins = 0;
+  constructor(profile = new Profile()) {
+    this.profile = profile;
+    this.count += BigInt(profile.levels.squad);
+    this.rate += profile.levels.speed / 2;
+    this.weapon = profile.equipped;
+  }
   wave = 1;
   tick = 0;
   failed = 0;
@@ -129,6 +141,11 @@ export class Game {
     const right = this.x >= 0.5,
       g = this.gates[0];
     const p = right ? g?.progress : this.enemies[0]?.progress;
+    const weapon = weapons[this.weapon];
+    this.special =
+      !right &&
+      weapon.interval > 0 &&
+      ++this.volleyIndex % weapon.interval === 0;
     this.effect("fire", this.x, p ?? -0.24, visible(this.count));
     if (right) {
       if (g) {
@@ -138,7 +155,7 @@ export class Game {
       }
       return;
     }
-    let damage = this.count;
+    let damage = this.count + (this.special ? this.count / weapon.divisor : 0n);
     for (const e of this.enemies) {
       if (!damage) break;
       const spent = damage < e.hp ? damage : e.hp;
@@ -147,6 +164,12 @@ export class Game {
       if (e.hp) this.effect("impact", e.x, e.progress, e.boss ? 5 : 2);
       if (!e.hp) {
         this.kills++;
+        const earned = e.boss ? reward.boss : reward.regular;
+        this.waveCoins += earned;
+        this.profile.coins = Math.min(
+          Number.MAX_SAFE_INTEGER,
+          this.profile.coins + earned,
+        );
         this.effect("hit", e.x, e.progress, e.boss ? 20 : 3);
       }
     }
@@ -154,7 +177,7 @@ export class Game {
   step() {
     if (this.failed) {
       if (!--this.failed)
-        Object.assign(this, new Game(), { effect: this.effect });
+        Object.assign(this, new Game(this.profile), { effect: this.effect });
       return;
     }
     const wasLeft = this.x < 0.5;
@@ -213,7 +236,7 @@ export class Game {
       this.count -= this.temporary;
       this.temporary = 0n;
       this.bestMultiplier = 4n;
-      this.tick = this.kills = 0;
+      this.waveCoins = this.tick = this.kills = 0;
       this.losses = 0n;
       this.rules = difficulty(this.wave++);
     }

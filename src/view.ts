@@ -244,7 +244,14 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     wounded = -10;
   let burst = -10,
     time = 0;
-  const streaks: { start: number; x: number; end: number; n: number }[] = [];
+  const streaks: {
+    special: boolean;
+    rocket: boolean;
+    start: number;
+    x: number;
+    end: number;
+    n: number;
+  }[] = [];
   const sparks: {
     start: number;
     x: number;
@@ -255,7 +262,14 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
   function effect(type: string, x: number, p: number, n: number) {
     if (type === "fire") {
       fired = time;
-      streaks.push({ start: time, x, end: Z(p), n });
+      streaks.push({
+        special: game.special,
+        rocket: game.weapon === "rocket",
+        start: time,
+        x,
+        end: Z(p),
+        n,
+      });
     }
     if (type === "impact" && n === 5) wounded = time;
     if (type === "claim") {
@@ -369,6 +383,29 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     }
     while (streaks.length && time - streaks[0].start > 0.41) streaks.shift();
     for (const f of streaks) {
+      if (f.special && f.rocket) {
+        const z = 6.6 - (time - f.start) * Math.max(18, (6.6 - f.end) * 4.2);
+        if (z >= f.end) {
+          const x = Math.min(-0.4, Math.max(-4, X(f.x)));
+          shots.add(x, 0.8, z, 0.36, 0.32, 0.86, 0x37445d);
+          shots.add(x, 0.8, z - 0.47, 0.24, 0.24, 0.25, 0xff3030);
+          shots.add(x, 0.8, z + 0.63, 0.28, 0.25, 0.56, 0xff7317);
+          shots.add(x, 0.8, z + 0.54, 0.18, 0.28, 0.4, 0xfff4ac);
+          for (let j = 0; j < 5; j++) {
+            const d = 0.29 + j * 0.025;
+            shots.add(
+              x + 0.08 * Math.sin(j + time * 30),
+              0.78,
+              z + 1 + j * 0.26,
+              d,
+              d,
+              0.15,
+              0xdce3e8,
+            );
+          }
+        }
+        continue;
+      }
       for (let i = 0; i < f.n; i++) {
         const z =
           6.75 -
@@ -379,8 +416,24 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
           Math.min(3.53, Math.max(-3.53, X(f.x))) +
           ((i % 8) - (Math.min(8, f.n) - 1) / 2) * 0.23 +
           Math.floor(i / 8) * 0.08;
-        shots.add(x, 0.63, z, 0.115, 0.105, 1.1, 0xff9b14);
-        shots.add(x, 0.64, z - 0.15, 0.108, 0.14, 0.74, 0xfffb9d);
+        shots.add(
+          x,
+          0.63,
+          z,
+          f.special ? 0.21 : 0.115,
+          0.105,
+          f.special ? 1.65 : 1.1,
+          f.special ? 0x00bfff : 0xff9b14,
+        );
+        shots.add(
+          x,
+          0.64,
+          z - 0.15,
+          0.108,
+          0.14,
+          0.74,
+          f.special ? 0xffffff : 0xfffb9d,
+        );
       }
     }
     while (sparks.length && time - sparks[0].start > 0.42) sparks.shift();
