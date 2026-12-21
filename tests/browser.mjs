@@ -26,15 +26,23 @@ try {
   }
   await page.goto(process.env.GAME_URL ?? "http://localhost:5173/");
   await advance(100);
+  await page.screenshot({ path: "/tmp/entry.png" });
   const session = await page.context().newCDPSession(page);
   async function drag(end) {
+    await page.evaluate(() => {
+      window.moved = new Promise((resolve) =>
+        document.addEventListener("pointermove", () => resolve(true), {
+          once: true,
+        }),
+      );
+    });
     for (const [type, x] of [
       ["touchStart", 60],
       ["touchMove", 310],
       [end, 0],
     ]) {
       if (type === "touchCancel") {
-        await page.waitForTimeout(200);
+        await page.evaluate(() => window.moved);
         await advance(50);
       }
       await session.send("Input.dispatchTouchEvent", {
