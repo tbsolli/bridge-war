@@ -551,42 +551,6 @@ main:has(footer:not([style])) #streak {
   padding: 1cqw 3cqw;
   color: #ffde74;
 }
-#next-lanes {
-  position: absolute;
-  top: 48%;
-  width: 100%;
-  text-align: center;
-  font-size: 3.7cqw;
-  letter-spacing: 0.15cqw;
-  pointer-events: none;
-}
-#next-lanes b {
-  background: #0a203b;
-  border-radius: 3cqw;
-  padding: 1.8cqw 4cqw;
-}
-#next-lanes div {
-  display: flex;
-  justify-content: center;
-  gap: 4cqw;
-  margin-top: 4cqw;
-}
-#next-lanes.reverse div {
-  flex-direction: row-reverse;
-}
-#next-lanes span {
-  width: 35cqw;
-  padding: 2.6cqw 0;
-  border: 0.55cqw solid #ff9b95;
-  border-radius: 2cqw;
-  background: #a62137;
-  box-shadow: 0 0.8cqw #121c3666;
-}
-#next-lanes span + span {
-  background: #0756bf;
-  border-color: #91faff;
-}
-
 .gate.weapon {
   background: linear-gradient(#fff38e, #ffac23);
   color: #472605;

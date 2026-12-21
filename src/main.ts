@@ -32,7 +32,7 @@ const count = el("#count"),
   clock = el("#clock"),
   bar = el("#wave i");
 const equipped = el("#equipped");
-const preview = el("#next-lanes");
+
 const boss = el("#boss"),
   notice = el("#notice"),
   hint = el("footer");
@@ -117,14 +117,10 @@ game.effect = (type, x, p, n, detail) => {
       170,
     );
   }
-  if (
-    type === "fire" &&
-    game.onGate &&
-    game.gates[0]?.tier < 2 &&
-    !reduced.matches
-  ) {
+  const aimed = type === "fire" || type === "pop" ? game.aimGate : undefined;
+  if (type === "fire" && aimed && aimed.tier < 2 && !reduced.matches) {
     labels
-      .get(game.gates[0])
+      .get(aimed)
       ?.querySelector("b")
       ?.animate(
         [
@@ -135,7 +131,7 @@ game.effect = (type, x, p, n, detail) => {
       );
   }
   if (type === "pop") {
-    const node = labels.get(game.gates[0]);
+    const node = aimed && labels.get(aimed);
     node?.classList.remove("pop");
     if (node) {
       void node.offsetWidth;
@@ -184,7 +180,7 @@ function hud() {
       el("#gates").append(node);
       labels.set(g, node);
     }
-    const pt = scene.project(game.gateX, g.progress, 1.06);
+    const pt = scene.project(g.x, g.progress, 1.06);
     node.style.left = pt.x + "%";
     node.style.top = pt.y + "%";
     node.style.scale = String(0.91 + g.progress * 0.12);
@@ -206,16 +202,13 @@ function hud() {
   }
   if (brute) {
     const pt = scene.project(brute.x, brute.progress, 5.5);
-    if (pt.y < 14) pt.x = game.enemyX < 0.5 ? 68 : 32;
+    if (pt.y < 14) pt.x = brute.x < 0.5 ? 68 : 32;
     boss.style.left = pt.x + "%";
     boss.style.top = Math.max(14, pt.y) + "%";
     label(boss.querySelector("b")!, String(brute.hp));
     boss.querySelector("i")!.style.transform =
       "scaleX(" + Number((brute.hp * 1000n) / brute.max) / 1000 + ")";
   }
-  const next = game.enemyLane(game.wave + 1);
-  preview.hidden = game.tick < 28 * HZ || next === game.enemyX;
-  preview.classList.toggle("reverse", next > 0.5);
   notice.style.left =
     game.tick >= 28 * HZ ? "50%" : game.enemyX < 0.5 ? "70%" : "30%";
   label(

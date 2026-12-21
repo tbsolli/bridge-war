@@ -340,8 +340,8 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       sequence = 0;
       fired = time;
       streaks.push({
-        targets: game.onGate ? [X(game.gateX)] : [],
-        boosted: game.charges > 0 && !game.onGate && game.enemies.length > 0,
+        targets: game.aimGate ? [X(game.aimGate.x)] : [],
+        boosted: game.charges > 0 && !game.onGate && !!game.frontEnemy,
         special: game.special,
         rocket: game.weapon === "rocket",
         start: time,
@@ -476,7 +476,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     for (const g of game.gates) {
       const z = Z(g.progress);
       for (const s of [-1, 1]) {
-        const x = X(game.gateX) + s * 1.94;
+        const x = X(g.x) + s * 1.94;
         trim.add(x, 1, z, 0.21, 2, 0.32, g.weapon ? 0xff8700 : 0x005dff);
         trim.add(
           x,
@@ -490,7 +490,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         trim.add(x, 0.17, z, 0.46, 0.34, 0.63, 0x0c408f);
         trim.add(x, 2, z, 0.34, 0.24, 0.4, 0xc7ffff);
       }
-      trim.add(X(game.gateX), 0.06, z, 3.9, 0.08, 0.12, 0x00ddff);
+      trim.add(X(g.x), 0.06, z, 3.9, 0.08, 0.12, 0x00ddff);
     }
     while (streaks.length && time - streaks[0].start > 0.41) streaks.shift();
     for (const f of streaks) {

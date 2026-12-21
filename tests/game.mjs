@@ -11,6 +11,12 @@ import {
 function run(g, ticks) {
   for (let i = 0; i < ticks; i++) g.step();
 }
+function defend(g) {
+  const gate = g.gates[0];
+  if (gate && gate.age > 288) return gate.x;
+  const front = g.enemies[0];
+  return front ? (front.x < 0.5 ? 0.25 : 0.75) : g.enemyX;
+}
 test("lane bounds and divider", () => {
   assert.equal(clamp(-1), 0.1);
   assert.equal(clamp(2), 0.9);
@@ -80,7 +86,11 @@ test("opening gate reachable, boss and rollover", () => {
   run(g, 216);
   assert.equal(g.count, 11n);
   g.target = 0.25;
-  run(g, 1200 - 216);
+  while (g.tick < 1200 && !g.failed) {
+    g.target = defend(g);
+    g.step();
+  }
+  assert.equal(g.failed, 0);
   g.target = g.x = 0.75;
   g.step();
   assert.equal(g.enemies.find((e) => e.boss).hp, 321n);
@@ -107,11 +117,7 @@ test("ten-wave strategy replays match across frame grouping", () => {
         for (let j = 0; j < group; j++) {
           g.target =
             strategy === "switch"
-              ? [3.6, 8, 12, 18, 23].some(
-                  (t) => g.tick / 60 < t && g.tick / 60 > t - 1.2,
-                )
-                ? g.gateX
-                : g.enemyX
+              ? defend(g)
               : strategy === "right"
                 ? 0.75
                 : 0.25;
@@ -123,7 +129,7 @@ test("ten-wave strategy replays match across frame grouping", () => {
     const result = replay(1);
     console.log(strategy, result);
     assert.deepEqual(result, replay(2));
-    if (strategy === "switch") assert.deepEqual(result, [9, 1511, 0n]);
+    if (strategy === "switch") assert.deepEqual(result, [9, 970, 0n]);
   }
 });
 test("sweeping across the divider during contact claims only once", () => {
@@ -138,7 +144,7 @@ test("sweeping across the divider during contact claims only once", () => {
 });
 
 function claimMultiplier(g, tier) {
-  const gate = new Gate(3, g.count);
+  const gate = new Gate(3, g.count, undefined, g.gateX);
   gate.age = 359;
   gate.charge(gate.cost * BigInt(tier));
   g.x = g.target = g.gateX;
@@ -271,7 +277,7 @@ test("special volleys do not charge on the gate lane or boost gate damage", () =
     for (let i = 1; i < period; i++) g.volley();
     const prev = g.enemies[0].hp;
     g.x = g.gateX;
-    g.gates.push(new Gate(0, 8n));
+    g.gates.push(new Gate(0, 8n, undefined, g.gateX));
     g.volley();
     assert.equal(g.gates[0].hits, 8n);
     assert.equal(g.special, false);
@@ -289,11 +295,7 @@ test("ten-wave fully upgraded runs stay within the additive and multiplier budge
       profile.select(key);
     const g = new Game(profile);
     for (let i = 0; i < 18000; i++) {
-      g.target = [3.6, 8, 12, 18, 23].some(
-        (t) => g.tick / 60 < t && g.tick / 60 > t - 1.2,
-      )
-        ? g.gateX
-        : g.enemyX;
+      g.target = defend(g);
       g.step();
       assert.ok(g.count <= 2n * BigInt(11 + 9 * g.wave));
       assert.ok(g.rate <= 10);
@@ -393,7 +395,7 @@ test("overdrive lasts three enemy volleys and cannot boost gate hits or carry ac
   g.charges = 3;
   g.volley();
   assert.equal(g.charges, 3);
-  g.gates.push(new Gate(0, 8n));
+  g.gates.push(new Gate(0, 8n, undefined, g.gateX));
   g.x = 0.75;
   g.volley();
   assert.equal(g.gates[0].hits, 8n);
@@ -451,11 +453,7 @@ test("mirrored combat and gate claims produce equal results for mirrored drags",
   const a = new Game(),
     b = new Game(new Profile(), true);
   for (let i = 0; i < 3600; i++) {
-    a.target = [3.6, 8, 12, 18, 23].some(
-      (t) => a.tick / 60 < t && a.tick / 60 > t - 1.2,
-    )
-      ? a.gateX
-      : a.enemyX;
+    a.target = defend(a);
     b.target = 1 - a.target;
     a.step();
     b.step();
@@ -494,6 +492,7 @@ test("gold gates switch the whole squad, scale cadence and restore the starting 
       assert.equal(g.count, 8n);
       assert.equal(p.equipped, start);
       g.x = g.target = g.enemyX;
+      g.spawn(true);
       for (let i = 1; i <= base - tier; i++) {
         g.volley();
         assert.equal(g.special, i === base - tier);
@@ -517,4 +516,52 @@ test("missing a weapon gate leaves the kit unchanged and wave two offers rockets
   g.tick = 240;
   g.step();
   assert.equal(g.gates[0].weapon, "rocket");
+});
+test("each wave changes spawn sides without moving existing enemies or gates", () => {
+  for (let wave = 1; wave <= 24; wave++) {
+    const g = new Game();
+    g.wave = wave;
+    const sides = [];
+    for (const t of [0, 4, 6, 12, 17]) {
+      g.tick = t * 60;
+      g.schedule();
+      const gate = g.gates.at(-1);
+      assert.equal(gate.x, g.gateX);
+      assert.equal(g.enemies.at(-1).x < 0.5, g.enemyX < 0.5);
+      sides.push(gate.x);
+    }
+    assert.ok(sides.filter((x, i) => i > 0 && x !== sides[i - 1]).length >= 2);
+    assert.deepEqual(
+      g.gates.map((gate) => gate.x),
+      sides,
+    );
+    assert.equal(g.enemies[0].x < 0.5, sides[0] > 0.5);
+  }
+});
+test("mixed lanes target the nearest object, but collect by position", () => {
+  const g = new Game();
+  g.tick = 240;
+  g.schedule();
+  const [weapon] = g.gates;
+  weapon.age = 240;
+  for (const enemy of g.enemies) enemy.progress += 120 * enemy.speed;
+  g.tick = 360;
+  g.schedule();
+  const large = g.gates[1];
+  g.x = 0.25;
+  g.count = 100n;
+  g.volley();
+  assert.equal(large.hits, 0n);
+  assert.equal(g.kills, 10);
+  assert.ok(g.enemies.filter((e) => e.x > 0.5).every((e) => e.hp === e.max));
+  g.volley();
+  assert.equal(large.hits, large.cost * 2n);
+  g.x = g.target = 0.75;
+  g.volley();
+  assert.equal(weapon.hits, weapon.cost * 2n);
+  assert.equal(g.kills, 10);
+  weapon.age = 359;
+  g.step();
+  assert.equal(g.weapon, "pulse");
+  assert.equal(g.gates[0], large);
 });

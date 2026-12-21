@@ -26,4 +26,4 @@ Combat overlays and pooled coin animations live in src/feel.ts. The chord sequen
 
 Tank armor, blast rings, fireballs, pulse arcs and chain tones are original procedural assets. Damage is resolved in src/game.ts independently of visual sequencing. Chain reactions and cosmetic KO streaks are separate systems.
 
-The pulse and launcher attachments are original procedural geometry in src/view.ts. Use Game.enemyX, Game.gateX and Game.onGate for lane roles across waves and restarts.
+The pulse and launcher attachments are original procedural geometry in src/view.ts. Game.enemyX and Game.gateX describe new spawns. Use stored x coordinates for existing objects and Game.aimGate and Game.frontEnemy for targeting.

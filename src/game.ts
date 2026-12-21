@@ -55,7 +55,14 @@ export class Gate {
   hits = 0n;
   age = 0;
   weapon?: Exclude<Weapon, "rifle">;
-  constructor(kind: number, count: bigint, weapon?: Exclude<Weapon, "rifle">) {
+  readonly x: number;
+  constructor(
+    kind: number,
+    count: bigint,
+    weapon?: Exclude<Weapon, "rifle">,
+    x = 0.75,
+  ) {
+    this.x = x;
     this.weapon = weapon;
     this.kind = kind;
     this.cost = count * 4n;
@@ -101,7 +108,13 @@ export type Effect = (
   n: number,
   detail?: string,
 ) => void;
-// Each pair visits both sides. No layout repeats more than twice.
+const sameLane = (a: number, b: number) => a < 0.5 === b < 0.5;
+// Only new spawns change sides. Switch on gate beats so both streams stay readable.
+const switches = [
+  [6, 12],
+  [6, 17],
+  [6, 12, 17],
+];
 const enemySides = [0.25, 0.75, 0.75, 0.25, 0.75, 0.25, 0.25, 0.75];
 export class Game {
   mirrored: boolean;
@@ -110,13 +123,26 @@ export class Game {
     return this.mirrored ? 1 - center : center;
   }
   get enemyX() {
-    return this.enemyLane(this.wave);
+    const start = this.enemyLane(this.wave);
+    const beats = switches[(this.wave - 1) % switches.length];
+    let x = start;
+    for (const beat of beats) if (this.tick >= beat * HZ) x = 1 - x;
+    return x;
   }
   get gateX() {
     return 1 - this.enemyX;
   }
   get onGate() {
-    return this.gateX < 0.5 ? this.x < 0.5 : this.x >= 0.5;
+    return this.aimGate !== undefined;
+  }
+  get frontEnemy() {
+    return this.enemies.find((e) => e.hp && sameLane(e.x, this.x));
+  }
+  get aimGate() {
+    const gate = this.gates.find((g) => sameLane(g.x, this.x));
+    return gate && gate.progress >= (this.frontEnemy?.progress ?? -Infinity)
+      ? gate
+      : undefined;
   }
   profile: Profile;
   weapon: Weapon;
@@ -157,12 +183,11 @@ export class Game {
   spawn(boss = false, offset = 0, charged = false) {
     const d = this.rules,
       w = boss ? 1 : d.width,
-      hp = boss ? d.bossHP : d.hp;
+      hp = boss ? d.bossHP : d.hp,
+      center = this.enemyX;
     for (let i = 0; i < w; i++)
       this.enemies.push({
-        x:
-          this.enemyX +
-          (this.enemyX < 0.5 ? 1 : -1) * 0.42 * ((i + 0.5) / w - 0.5),
+        x: center + (center < 0.5 ? 1 : -1) * 0.42 * ((i + 0.5) / w - 0.5),
         progress: offset,
         speed: 1 / (boss ? d.bossTravel : d.travel),
         hp,
@@ -191,37 +216,36 @@ export class Game {
           : this.startingWeapon === "pulse"
             ? "rocket"
             : "pulse";
-      const gate = new Gate(4, this.count, offer);
+      const gate = new Gate(4, this.count, offer, this.gateX);
       gate.age = 120;
       this.gates.push(gate);
     }
     if (t === 20) this.spawn(true);
     const kind = [0, 6, 12, 17].indexOf(t);
     if (kind >= 0) {
-      const gate = new Gate(kind, this.count);
+      const gate = new Gate(kind, this.count, undefined, this.gateX);
       if (kind === 0) gate.age = 144;
       this.gates.push(gate);
     }
   }
   volley() {
-    const onGate = this.onGate,
-      g = this.gates[0];
-    const p = onGate ? g?.progress : this.enemies[0]?.progress;
+    const g = this.aimGate,
+      first = this.frontEnemy;
+    const p = g?.progress ?? first?.progress;
     const weapon = weapons[this.weapon];
     this.special =
-      !onGate &&
+      !g &&
+      !!first &&
       weapon.interval > 0 &&
       ++this.volleyIndex % this.interval === 0;
     this.effect("fire", this.x, p ?? -0.24, visible(this.count));
-    if (onGate) {
-      if (g) {
-        const old = g.tier;
-        g.charge(this.count);
-        if (old !== g.tier) this.effect("pop", this.gateX, g.progress, 1);
-      }
+    if (g) {
+      const old = g.tier;
+      g.charge(this.count);
+      if (old !== g.tier) this.effect("pop", g.x, g.progress, 1);
       return;
     }
-    const first = this.enemies.find((e) => e.hp > 0n);
+
     if (!first) return;
     const boosted = this.charges > 0;
     if (boosted) this.charges--;
@@ -288,7 +312,7 @@ export class Game {
     resolve();
     for (const target of this.enemies) {
       if (!damage) break;
-      if (!target.hp) continue;
+      if (!target.hp || !sameLane(target.x, this.x)) continue;
       const spent = damage < target.hp ? damage : target.hp;
       hit(target, spent);
       damage -= spent;
@@ -307,7 +331,7 @@ export class Game {
         });
       return;
     }
-    const wasOnGate = this.onGate;
+    const previousX = this.x;
     this.x += (this.target - this.x) * 0.31;
     if (Math.abs(this.target - this.x) < 0.0001) this.x = this.target;
     this.schedule();
@@ -321,10 +345,13 @@ export class Game {
     const gate = this.gates[0];
     if (
       gate &&
-      (gate.age >= 360 || (!wasOnGate && this.onGate && gate.age >= 351))
+      (gate.age >= 360 ||
+        (!sameLane(previousX, gate.x) &&
+          sameLane(this.x, gate.x) &&
+          gate.age >= 351))
     ) {
       this.gates.shift();
-      if (this.onGate) {
+      if (sameLane(this.x, gate.x)) {
         const before = this.count,
           rate = this.rate;
         const n = gate.tier + 1;

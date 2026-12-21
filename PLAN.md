@@ -11,7 +11,7 @@ Survive consecutive 30-second waves. Moving into the gate lane leaves the enemy 
 
 ## Lane rotation and weapon gates
 
-Enemy sides repeat in the order L, R, R, L, R, L, L, R. Gates always occupy the other side. Preview the next layout during the last two seconds if it changes. Keep the squad where the player left it across waves. Each restart after defeat mirrors the opening layout and centers the new squad on the enemies.
+Opening enemy sides repeat in the order L, R, R, L, R, L, L, R. Within every wave, swap the spawn sides of enemies and gates without a warning. Repeat three schedules in order, switching at 6 and 12 seconds, then 6 and 17, then 6, 12 and 17. New gates spawn opposite new enemies. Objects already on the bridge stay in their original lane. Keep the squad where the player left it across waves. Each restart after defeat mirrors the opening layout and centers the new squad on the enemies.
 
 A gold gate equips the entire squad until wave end. A service rifle squad sees pulse on odd waves and rockets on even waves. Other squads see the alternative special weapon. Tiers I, II and III trigger a pulse every 5, 4 or 3 combat volleys or a rocket every 8, 7 or 6. Reset cadence on equip and restore the run's starting weapon at rollover. Purchases and inventory are unaffected.
 
@@ -33,9 +33,9 @@ Each scheduled row spawns two ranks separated by 5.4% of the route. Five additio
 
 1. Simulate at 60 fixed ticks per second. Apply input, spawn scheduled objects, advance positions, resolve due volleys, resolve gate crossings, then resolve enemy crossings. Check defeat before advancing the wave. Use stable spawn order for distance ties.
 2. Fire immediately on run start, then accumulate fractional volleys at the current rate. Each volley sends one instant forward shot per true soldier into the active lane. Treat each lane as one collision strip. Tracers are cosmetic. Switching lanes preserves firing progress.
-3. In the enemy lane, spend damage nearest first, one HP per shot. Each shot stops on impact. Assign remaining shots to the next living target, discarding unused damage. Remove kills immediately. Enemies march independently without blocking each other.
-4. In the gate lane, all shots charge the nearest unclaimed gate. A full gate absorbs excess shots. A volley never hits both lanes.
-5. Detect a crossing when the leading edge moves from above to at or below the squad line, even if it skips over the line. Claim a gate once if the center is in the gate lane that tick, otherwise discard it. Sweeping into the gate lane during the final nine ticks of gate overlap also claims it immediately. A last-tick shot can upgrade the claim. New soldiers fire starting with the next volley.
+3. If an enemy leads the selected lane, spend direct damage in that lane nearest first, one HP per shot. Each shot stops on impact. Assign remaining shots to the next living target, discarding unused damage. Remove kills immediately. Enemies march independently without blocking each other.
+4. If a gate leads the selected lane or ties the front enemy, all shots charge that gate. Empty volleys and gate shots do not advance weapon cadence. A full gate absorbs excess shots. A volley never hits both lanes.
+5. Detect a crossing when the leading edge moves from above to at or below the squad line, even if it skips over the line. Claim a gate once if the center is in that specific gate’s lane that tick, otherwise discard it. Sweeping into the gate lane during the final nine ticks of gate overlap also claims it immediately. A last-tick shot can upgrade the claim. New soldiers fire starting with the next volley.
 6. The squad defends the whole bridge. Each surviving regular crossing costs one soldier regardless of lane. A brute crossing costs one soldier per 10 remaining HP, rounded up. Remove each crossing enemy once and clamp losses at zero. A killing volley on the crossing tick prevents damage.
 
 ## Gate progression
@@ -133,4 +133,8 @@ All 21 simulation tests and the build passed. Chromium verified the orange pair,
 
 ## Lane rotation and difficulty checks
 
-All 26 simulation tests and the production build passed. Chromium verified mirrored touch controls, a gold weapon pickup, the pulse indicator, boss defeat and the next lane preview. Returning to defend between the last two gates saved a run that failed when camping on the gate side. The 340-unit scene used nine draw calls. Physical phone performance remains unverified.
+Before mid-wave switches, all 26 simulation tests and the production build passed. Chromium verified mirrored touch controls, a gold weapon pickup, the pulse indicator, boss defeat and the next lane preview. Returning to defend between the last two gates saved a run that failed when camping on the gate side. The 340-unit scene used nine draw calls. Physical phone performance remains unverified.
+
+## Mid-wave switch verification
+
+The build and 28 simulation tests passed. The 24-wave schedule check covers at least two changes in each wave. Mixed-lane tests verify direct fire, charge and pickup. One- and two-tick replays agreed through defeat in wave 9 with starter gear. Fully upgraded runs reached wave 11 with 98 soldiers. Chromium touch emulation at 396 × 880 and 360 × 600 verified restart, pause, gate pickups, mid-wave switching, boss defeat, no side announcement and nine draw calls for 340 units. Physical phones remain untested.

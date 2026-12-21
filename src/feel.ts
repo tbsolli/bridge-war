@@ -114,7 +114,7 @@ export function combatFeedback(
     }
     if (type === "cascade") {
       const tag = byId("cascade");
-      tag.style.left = game.enemyX < 0.5 ? "28%" : "72%";
+      tag.style.left = x < 0.5 ? "28%" : "72%";
       toast(tag, "CHAIN ×" + n, 790);
     }
     if (type === "claim") {
