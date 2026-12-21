@@ -764,3 +764,145 @@ test("peak contract requires a live combo from entry to exit", () => {
     assert.equal(g.journal.save.unlocked.includes("clean"), !lose);
   }
 });
+
+import { techs, medals, tuning } from "../src/progression.ts";
+test("old saves keep inventory and shard totals fund exactly fifteen permanent builds", () => {
+  const p = Profile.read(
+    '{"coins":60,"levels":{"pulse":1},"equipped":"pulse"}',
+  );
+  assert.equal(p.equipped, "pulse");
+  assert.equal(p.available(8), 8);
+  assert.equal(p.build("laser", 999), false);
+  assert.equal(p.equip("tesla"), false);
+  assert.equal(p.build("minigun", 7), false);
+  assert.ok(p.build("minigun", 8));
+  assert.equal(p.available(8), 0);
+  assert.equal(p.build("minigun", 18), false);
+  assert.equal(p.coins, 60);
+  for (const id of techs) {
+    while (p.buildings[id] < 5) assert.ok(p.build(id, 2000));
+    assert.ok(!p.build(id, 2000));
+  }
+  assert.equal(p.builds, 15);
+  assert.ok(p.equip("laser"));
+  assert.deepEqual(Profile.read(JSON.stringify(p)), p);
+  const invalid = Profile.read(
+    '{"equipped":"laser","buildings":{"laser":6,"minigun":-1},"claimed":[500]}',
+  );
+  assert.deepEqual(invalid, new Profile());
+});
+test("achievement payouts persist and cannot be collected twice", () => {
+  const g = new Game();
+  assert.equal(g.profile.claim(0), false);
+  run(g, 155);
+  assert.ok(g.profile.stats.kills >= 25);
+  const balance = g.profile.coins;
+  assert.ok(g.profile.claim(0));
+  assert.equal(g.profile.coins, balance + medals[0][3]);
+  const p = Profile.read(JSON.stringify(g.profile));
+  assert.equal(p.claim(0), false);
+  assert.equal(p.coins, g.profile.coins);
+  const kills = p.stats.kills;
+  g.restart();
+  assert.equal(g.profile.stats.kills, kills);
+});
+function workshop(id, rank) {
+  const p = new Profile();
+  p.buildings[id] = rank;
+  p.equip(id);
+  return new Game(p);
+}
+test("minigun ramps up only against live enemies and construction waits for next run", () => {
+  const g = workshop("minigun", 1);
+  g.spawn(true);
+  for (let i = 0; i < 6; i++) g.volley();
+  assert.equal(g.combatRate, 7);
+  assert.ok(g.profile.build("minigun", 26));
+  assert.equal(g.rank, 1);
+  g.x = g.gateX;
+  g.gates.push(new Gate(0, 8n));
+  g.volley();
+  assert.equal(g.combatRate, 4);
+  assert.equal(g.gates[0].hits, 8n);
+  assert.equal(g.volleyIndex, 6);
+  g.restart();
+  assert.equal(g.rank, 2);
+});
+test("laser and lightning scale to five ranks with distinct targets inside one lane", () => {
+  for (const id of ["laser", "tesla"])
+    for (let rank = 1; rank <= 5; rank++) {
+      const g = workshop(id, rank);
+      g.spawn(false, 0.55);
+      g.spawn(false, 0.5);
+      g.spawn(false, 0.55, false, 0.75);
+      const targets = new Set();
+      g.effect = (type, x, z) => {
+        if (type === (id === "laser" ? "beam" : "link"))
+          targets.add(x + "," + z);
+      };
+      g.volleyIndex = g.interval - 1;
+      g.volley();
+      assert.equal(targets.size, 2 + rank);
+      assert.ok(g.enemies.slice(10).every((e) => e.hp === e.max));
+      assert.equal(
+        g.profile.stats.kills,
+        g.enemies.filter((e) => !e.hp).length,
+      );
+    }
+});
+test("HQ critical hits are deterministic, gold gates boost the chosen weapon for one sector", () => {
+  const g = workshop("laser", 5);
+  g.spawn(true);
+  g.volleyIndex = tuning(5).critEvery - 1;
+  g.volley();
+  assert.equal(g.enemies[0].hp, 309n);
+  g.distance = 14;
+  g.step();
+  const gate = g.gates[0];
+  assert.equal(gate.weapon, "laser");
+  gate.age = 359;
+  gate.charge(gate.cost * 2n);
+  g.x = g.target = gate.x;
+  g.step();
+  assert.equal(g.interval, 2);
+  g.distance = LENGTH - 0.01;
+  g.step();
+  assert.equal(g.interval, 5);
+  assert.equal(g.rank, 5);
+});
+
+test("rocket-triggered tanks extend a blast beyond standard tank range", () => {
+  const g = new Game();
+  g.weapon = "rocket";
+  g.volleyIndex = 7;
+  g.count = 1n;
+  g.spawn(false, 0.6);
+  g.enemies[2].explosive = true;
+  g.volley();
+  assert.equal(g.enemies[4].hp, 0n);
+  assert.equal(g.profile.stats.kills, g.kills);
+});
+test("HQ loadouts replay ten sectors identically with different presentation rates", () => {
+  for (const id of techs) {
+    function replay(group) {
+      const g = workshop(id, 5);
+      let specials = 0;
+      if (group === 1)
+        g.effect = (event) => {
+          if (event === "crit") specials++;
+        };
+      for (let i = 0; i < 18000 && g.wave <= 10 && !g.failed; i += group) {
+        for (let f = 0; f < group && !g.failed && g.wave <= 10; f++) {
+          g.target = defend(g);
+          g.step();
+          assert.ok(g.count <= 2n * BigInt(8 + 9 * g.wave));
+        }
+      }
+      if (group === 1) assert.ok(specials > 0);
+      return [g.wave, g.tick, g.count, g.profile.stats, g.profile.coins];
+    }
+    const result = replay(1);
+    assert.deepEqual(replay(2), result);
+    console.log(id, result[0], result[2]);
+  }
+});

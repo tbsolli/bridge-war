@@ -1,3 +1,4 @@
+import type { Weapon } from "./progression.ts";
 import type { Effect } from "./game.ts";
 
 export function feedback() {
@@ -94,6 +95,11 @@ export function feedback() {
       [392, 494, 587, 784].forEach((freq, i) =>
         tone(freq, freq, 0.34, 0.075, 0.12 + i * 0.075),
       );
+    if (type === "crit") {
+      tone(150, 34, 0.18, 0.113);
+      tone(1320, 880, 0.085, 0.044);
+      if (preferences.vibration) navigator.vibrate?.(14);
+    }
     if (type === "blast") tone(136, 33, 0.22, 0.084, 0, "triangle");
     if (type === "cascade") {
       tone(205, 43, 0.31, 0.13, 0.075, "triangle");
@@ -107,8 +113,18 @@ export function feedback() {
     if (preferences.vibration && (heavy || type === "claim" || type === "loss"))
       navigator.vibrate?.(heavy ? 40 : type === "loss" ? 23 : 12);
   };
-  function special(rocket: boolean) {
-    if (rocket) tone(152, 31, 0.36, 0.18, 0, "triangle");
+  function special(weapon: Weapon, spin: number) {
+    if (weapon === "minigun") {
+      tone(185 + spin * 26, 40, 0.061, 0.067, 0, "triangle");
+      tone(86, 36, 0.082, 0.078);
+    } else if (weapon === "laser") {
+      tone(1600, 180, 0.21, 0.057, 0, "triangle");
+      tone(460, 220, 0.13, 0.068);
+    } else if (weapon === "tesla") {
+      [0, 0.035, 0.07].forEach((d, i) =>
+        tone(580 + i * 260, 100, 0.065, 0.027, d, "sawtooth"),
+      );
+    } else if (weapon === "rocket") tone(152, 31, 0.36, 0.18, 0, "triangle");
     else tone(1100, 260, 0.135, 0.054);
   }
   function chord(k: number) {

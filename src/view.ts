@@ -13,6 +13,7 @@ function model(
   boss = false,
   explosive = false,
   weapon = "rifle",
+  rank = 0,
 ) {
   const parts: T.BufferGeometry[] = [];
   function part(
@@ -63,7 +64,27 @@ function model(
   if (blue) {
     part(0x174798, 0, 0.53, 0.23, 0.38, 0.37, 0.2);
     part(0x66dfff, 0, 0.61, 0.34, 0.29, 0.065, 0.03);
-    if (weapon === "rocket") {
+    if (weapon === "minigun" || weapon === "laser" || weapon === "tesla") {
+      const lit =
+        weapon === "minigun"
+          ? 0xff9137
+          : weapon === "laser"
+            ? 0x44fcff
+            : 0xce79ff;
+      const length = 0.8 + 0.07 * rank;
+      part(0x131935, 0.29, 0.66, -0.33, 0.31, 0.34, length);
+      for (const sign of [-1, 1]) {
+        if (weapon === "minigun")
+          part(0x778393, 0.29 + sign * 0.09, 0.74, -0.67, 0.105, 0.12, length);
+        else if (weapon === "laser")
+          part(lit, 0.29 + sign * 0.12, 0.83, -0.55, 0.055, 0.06, length);
+        else part(lit, 0.29 + sign * 0.14, 0.79, -0.85, 0.12, 0.24, 0.48, ball);
+      }
+      for (let k = 0; k < rank; k++)
+        part(lit, 0.29, 0.86, -0.19 - k * 0.14, 0.21, 0.06, 0.07);
+      part(lit, 0.29, 0.71, -0.68 - length * 0.48, 0.22, 0.14, 0.11);
+      if (rank >= 4) part(lit, -0.31, 0.68, 0.04, 0.18, 0.3, 0.42);
+    } else if (weapon === "rocket") {
       part(0x263049, 0.31, 0.75, -0.3, 0.28, 0.28, 1.2);
       part(0xff6528, 0.31, 0.76, -0.78, 0.3, 0.3, 0.21);
       part(0xffdf75, 0.31, 0.76, 0.17, 0.3, 0.3, 0.1);
@@ -257,6 +278,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     pulse: model(true, false, false, "pulse"),
     rocket: model(true, false, false, "rocket"),
   };
+  let custom: { id: string; geometry: T.BufferGeometry } | undefined;
   const blues = pool(kits.rifle, 40, paint),
     reds = pool(model(false), 512, paint),
     brute = pool(model(false, true), 1, paint),
@@ -272,7 +294,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       depthWrite: false,
     }),
   );
-  const shots = pool(box, 640, flat),
+  const shots = pool(box, 1080, flat),
     trim = pool(box, 360, flat);
   const lane = new T.Mesh(
     new T.PlaneGeometry(4.55, 28),
@@ -299,7 +321,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     flat,
   );
   const flames = pool(new T.IcosahedronGeometry(0.5), 16 * 9, solid);
-  const bolts = pool(box, 28, flat);
+  const bolts = pool(box, 224, flat);
   const dynamic = [
     blues,
     reds,
@@ -315,7 +337,15 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     bolts,
   ];
   const bursts: { start: number; x: number; z: number; radius: number }[] = [];
-  let arc: { start: number; x: number; to: number; z: number } | undefined;
+  const arcs: {
+    start: number;
+    x: number;
+    to: number;
+    fromZ: number;
+    z: number;
+    type: string;
+  }[] = [];
+  let slow = 0;
   let sequence = 0;
   const shock = new T.Mesh(
     new T.RingGeometry(0.93, 1, 48),
@@ -360,7 +390,18 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         radius: n,
       });
     }
-    if (type === "arc") arc = { start: time, x: X(game.x), to: X(x), z: Z(p) };
+    if (type === "arc" || type === "link" || type === "beam") {
+      const prev = n > 1 ? arcs.at(-1) : undefined;
+      if (!prev) arcs.length = 0;
+      arcs.push({
+        start: time,
+        x: prev?.to ?? X(game.x),
+        fromZ: prev?.z ?? 6.7,
+        to: X(x),
+        z: Z(p),
+        type,
+      });
+    }
     if (type === "fire") {
       sequence = 0;
       fired = time;
@@ -380,6 +421,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       if (volley && volley.targets.length < volley.n) volley.targets.push(X(x));
     }
     if (type === "hit" && n >= 20) {
+      if (!reduced.matches) slow = 0.32;
       detonation = time;
       shock.position.set(X(x), 0.14, Z(p));
     }
@@ -401,8 +443,24 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     }
   }
   function draw(dt: number) {
-    time += dt;
-    blues.mesh.geometry = kits[game.weapon];
+    const slowed = Math.min(dt, slow);
+    time += dt - slowed * 0.64;
+    slow -= slowed;
+    const id = game.weapon + game.rank;
+    if (
+      game.weapon === "minigun" ||
+      game.weapon === "tesla" ||
+      game.weapon === "laser"
+    ) {
+      if (custom?.id !== id) {
+        custom?.geometry.dispose();
+        custom = {
+          id,
+          geometry: model(true, false, false, game.weapon, game.rank),
+        };
+      }
+      blues.mesh.geometry = custom.geometry;
+    } else blues.mesh.geometry = kits[game.weapon];
     const zone = district(game.wave),
       kit = loadout(game.journal.save);
     city.material.uniforms.sky.value.setHex(zone.sky).convertLinearToSRGB();
@@ -748,27 +806,42 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         );
       }
     }
-    if (arc && time - arc.start < 0.16 && !reduced.matches) {
+    for (const arc of arcs) {
+      if (time - arc.start > 0.16) continue;
+      const beam = arc.type === "beam";
       let x = arc.x,
-        z = 6.7;
+        z = arc.fromZ;
       const segments = 14;
       for (let k = 1; k <= segments; k++) {
         const t = k / segments,
           nx =
             arc.x +
             (arc.to - arc.x) * t +
-            (k === segments ? 0 : 0.21 * Math.sin(k * 4.15 + time * 27)),
-          nz = 6.7 + (arc.z - 6.7) * t;
+            (beam || reduced.matches || k === segments
+              ? 0
+              : 0.21 * Math.sin(k * 4.15 + time * 27)),
+          nz = arc.fromZ + (arc.z - arc.fromZ) * t;
         const length = Math.hypot(nx - x, nz - z);
         for (const core of [false, true]) {
-          const w = core ? 0.058 : 0.155;
+          const w = core ? 0.058 : beam ? 0.25 : 0.155;
           const i = bolts.mesh.count++;
           matrix
             .makeRotationY(Math.atan2(nx - x, nz - z))
             .scale(vector.set(w, w, length + 0.05))
             .setPosition((x + nx) / 2, core ? 1.03 : 0.95, (z + nz) / 2);
           bolts.mesh.setMatrixAt(i, matrix);
-          bolts.mesh.setColorAt(i, color.setHex(core ? 0xedffff : 0x00aaff));
+          bolts.mesh.setColorAt(
+            i,
+            color.setHex(
+              core
+                ? 0xedffff
+                : beam
+                  ? 0x00eeff
+                  : arc.type === "link"
+                    ? 0xbb45ff
+                    : 0x00aaff,
+            ),
+          );
         }
         x = nx;
         z = nz;

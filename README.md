@@ -14,6 +14,12 @@ Tap **Overclock** or press E when charged during peak. The three-second phase sh
 
 Pause to check three rotating contracts, cycle unlocked trail, visor and badge sets, or toggle the debug HUD with **Debug** or D. Shards and cosmetics are stored on this device. Data Shards count toward contracts. The armory uses gold coins.
 
+## Skyline HQ
+
+Tap **HQ** at the bottom left. Collect eight turquoise Data Shards to build your Foundry and unlock the minigun. Each floor raises HQ level. Build the laser lab at HQ 1 and the lightning tower at HQ 3. All three buildings and weapons have five levels. Gold weapon gates boost HQ guns for the current sector.
+
+Use **Back** to keep your active run. **New Run** starts over with your selected weapon. Open **Achievements** to claim gold for the armory. Building progress, shard balance and claimed achievements stay in this browser on this device.
+
 ## Development
 
 Use Node.js 24 and a WebGL 2 browser.

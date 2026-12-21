@@ -161,3 +161,22 @@ Chromium touch emulation at 396 × 880 and 360 × 600 checked restart, pause, ca
 ## Horizontal-only skyway verification
 
 The production build and 36 simulation tests passed. Shard-only replays on both sides and at the divider ran without casualties. The switching replay reached sector 8, and both upgraded weapon runs cleared ten sectors. Chromium touch emulation at 396 × 880 and 360 × 600 verified horizontal movement, deck pickups, weapon gates, Overclock, firewall selection, pause, touch cancellation, restart and update. The stress scene drew 340 units in nine calls. Physical devices remain unverified.
+
+## Skyline HQ
+
+Tap HQ or open it from pause. The simulation stays paused while building. A build adds one permanent level to a facility, raises HQ level and selects its gun for the next run. Back retains the current run. New Run deliberately starts over with the selected equipment. Save the profile in bridge.profile.v1. Old profiles retain inventory and gold. Available shards equal the existing lifetime collection in bridge.skyway.v1 less the cumulative cost of built floors, so construction never subtracts from contract progress. Keep historical prices stable.
+
+| Facility | HQ required | Five floor costs in Data Shards | Weapon |
+| --- | --- | --- | --- |
+| Foundry | 0 | 8, 18, 34, 60, 100 | Minigun |
+| Prism lab | 1 | 24, 35, 60, 95, 150 | Laser |
+| Storm tower | 3 | 45, 60, 95, 150, 220 | Chain lightning |
+
+For HQ gear only, gold gates boost the equipped weapon by 1–3 for the sector. Every 13 minus rank combat volleys add half the squad's base damage, rounded down. Empty shots and gate hits never advance this cadence. At the sector boundary the temporary boost expires.
+
+- Minigun adds one volley per second per combat volley up to 2 + rank + boost beyond the normal rate. Lose spin on empty or gate targeting. Base fire rate still caps at 10.
+- Laser fires every 5 minus boost combat volleys. Chain lightning fires every 6 minus boost. Both strike up to rank + 2 distinct targets in the selected lane before standard damage. Laser pierces in order while lightning jumps to the closest unvisited target within three units. Each strike deals 1 + floor(count × (rank + 1) / 16). Special direct damage adds half for laser or one third for lightning. Resolve explosive kills in the existing queue.
+- Tank chains triggered by a special rocket use the rocket radius. Brute defeats stretch visual effects for 320 ms without changing the simulation clock. Respect reduced motion.
+- Ten persistent achievements use lifetime kills, bosses, claims, chains, sectors and buildings. Statistics start with this release. Each achievement pays armory coins once on claim. Keep achievement IDs stable in the ordered list.
+
+All 43 simulation tests and the production build passed. Ten-sector maximum-rank replays at one and two ticks per frame matched with 93 survivors for minigun and 95 each for laser and lightning. Chromium checked 396 × 880 and 360 × 600, pause, cancellation, restart, purchases, a single medal payout, update and retained building, weapon and claim state. A separate 390 × 844 test equipped and deployed all three max-rank guns. The 340-unit stress scene retained nine calls. Physical phone performance, vibration and sound mix remain unverified.

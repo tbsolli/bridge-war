@@ -112,6 +112,13 @@ export function combatFeedback(
         }
       }
     }
+    if (type === "crit") {
+      const node = byId("critical"),
+        pt = project(x, p, 1);
+      node.style.left = Math.max(18, Math.min(82, pt.x)) + "%";
+      node.style.top = Math.max(23, pt.y - 6) + "%";
+      toast(node, "CRIT +50%", 390);
+    }
     if (type === "cascade") {
       const tag = byId("cascade");
       tag.style.left = x < 0.5 ? "28%" : "72%";

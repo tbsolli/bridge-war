@@ -1,3 +1,5 @@
+import { setupBase } from "./base.ts";
+import { medals, techs, facilities } from "./progression.ts";
 import {
   district,
   goals,
@@ -94,6 +96,33 @@ function setPaused(value: boolean) {
   last = performance.now();
   hud();
 }
+const base = el("#base");
+const showBase = setupBase(
+  base,
+  shop.profile,
+  () => game.journal.save.shards,
+  () => {
+    shop.sync();
+    fx.play("claim", 0, 0, 1);
+    hud();
+  },
+  () => {
+    base.hidden = true;
+    game.restart();
+    debt = 0;
+    setPaused(false);
+  },
+  () => {
+    base.hidden = true;
+    hud();
+  },
+);
+el("#open-base").onclick = data.onclick = () => {
+  resetUpdate();
+  setPaused(true);
+  base.hidden = false;
+  showBase();
+};
 el("#shop").onclick = el("#wallet").onclick = () => {
   resetUpdate();
   shopping = true;
@@ -182,7 +211,8 @@ game.effect = (type, x, p, n, detail) => {
   }
   feel.onEvent(type, x, p, n, detail);
   scene.effect(type, x, p, n);
-  if (type === "fire" && game.special) fx.special(game.weapon === "rocket");
+  if (type === "fire" && (game.special || game.weapon === "minigun"))
+    fx.special(game.weapon, game.spin);
   else fx.play(type, x, p, n);
   if (!reduced.matches && (type === "loss" || (type === "hit" && n >= 20))) {
     main.animate(
@@ -226,6 +256,7 @@ game.effect = (type, x, p, n, detail) => {
 function label(node: HTMLElement, value: string) {
   if (node.textContent !== value) node.textContent = value;
 }
+let lastReady = -1;
 function hud() {
   shop.sync();
   const stage = game.stage,
@@ -246,7 +277,40 @@ function hud() {
     "--sector",
     "#" + zone.light.toString(16).padStart(6, "0"),
   );
-  label(data, "◆ " + save.shards + (game.combo ? "  ×" + game.combo : ""));
+  const available = shop.profile.available(save.shards);
+  const readyMedals = medals.filter((_, i) => shop.profile.ready(i)).length;
+  const canBuild = techs.some(
+    (id) =>
+      shop.profile.builds >= facilities[id].requires &&
+      facilities[id].prices[shop.profile.buildings[id]] <= available,
+  );
+  if (!paused && lastReady >= 0 && readyMedals > lastReady) {
+    const tag = el("#reward");
+    tag.textContent = "★  HQ  ·  REWARD READY";
+    tag.animate(
+      [
+        { opacity: 0 },
+        { opacity: 1, offset: 0.1 },
+        { opacity: 1, offset: 0.78 },
+        { opacity: 0 },
+      ],
+      1250,
+    );
+    if (!reduced.matches)
+      data.animate([{ scale: "1" }, { scale: "1.11" }, { scale: "1" }], 350);
+  }
+  lastReady = readyMedals;
+  data.classList.toggle("pending", !!readyMedals || canBuild);
+  label(data, "HQ ◆ " + available + (readyMedals ? " •" + readyMedals : ""));
+  if (paused)
+    label(
+      el("#open-base"),
+      readyMedals
+        ? "HQ · " + readyMedals + " REWARDS"
+        : canBuild
+          ? "HQ · BUILD READY"
+          : "SKYLINE HQ",
+    );
   power.hidden = stage.phase === "breather";
   const ready = stage.phase === "peak" && game.charge >= 100;
   label(
@@ -302,7 +366,14 @@ modifiers ${[...mods.map((m, i) => (game.stacks[i] ? m.name + " ×" + game.stack
     );
   equipped.hidden = game.weapon === "rifle" || stage.phase === "breather";
   if (!equipped.hidden)
-    label(equipped, game.weapon.toUpperCase() + " · 1/" + game.interval);
+    label(
+      equipped,
+      game.weapon.toUpperCase() +
+        (game.rank ? " " + game.rank : "") +
+        (game.weapon === "minigun"
+          ? " · " + game.combatRate + "/s"
+          : " · 1/" + game.interval),
+    );
   feel.draw();
   label(count, String(game.count));
   count.classList.toggle("boosted", game.temporary > 0n);
@@ -334,7 +405,9 @@ modifiers ${[...mods.map((m, i) => (game.stacks[i] ? m.name + " ×" + game.stack
     node.style.scale = String(0.91 + g.progress * 0.12);
     const text = g.kind === 2 && game.rate === 10 ? "MAX" : g.label;
     label(node.querySelector("b")!, text);
-    node.style.fontSize = (g.weapon ? 4.15 : text.length > 4 ? 5.4 : 8) + "cqw";
+    node.style.fontSize =
+      (g.weapon ? (text.length > 9 ? 3.5 : 4.15) : text.length > 4 ? 5.4 : 8) +
+      "cqw";
     node.classList.toggle("full", g.tier === 2);
     node.querySelector("i")!.style.transform =
       "scaleX(" + Number((g.hits * 100n) / (2n * g.cost)) / 100 + ")";

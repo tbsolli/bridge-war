@@ -8,7 +8,14 @@ import {
   startSector,
   type Stacks,
 } from "./cyber.ts";
-import { Profile, weapons, reward, type Weapon } from "./progression.ts";
+import {
+  Profile,
+  weapons,
+  reward,
+  isTech,
+  tuning,
+  type Weapon,
+} from "./progression.ts";
 export { difficulty, expectedDps } from "./StageCrescendoDirector.ts";
 import {
   START_COUNT,
@@ -91,6 +98,9 @@ export class Gate {
 }
 export type Effect = (
   type:
+    | "beam"
+    | "crit"
+    | "link"
     | "shield"
     | "shard"
     | "unlock"
@@ -210,9 +220,34 @@ export class Game {
   weapon: Weapon;
   startingWeapon: Weapon;
   weaponTier = 0;
+  rank = 0;
+  spin = 0;
+  get boostTier() {
+    return this.weaponTier + Number(this.borrowed && this.rank > 0);
+  }
+  get combatRate() {
+    return this.weapon === "minigun"
+      ? this.rate +
+          Math.min(tuning(this.rank).rpmBonus + this.boostTier, this.spin)
+      : this.rate;
+  }
+  get critical() {
+    return (
+      this.rank > 0 &&
+      this.volleyIndex > 0 &&
+      this.volleyIndex % tuning(this.rank).critEvery === 0
+    );
+  }
+  restart() {
+    Object.assign(
+      this,
+      new Game(this.profile, !this.mirrored, this.journal.save),
+      { effect: this.effect },
+    );
+  }
   borrowed = false;
   get interval() {
-    return weapons[this.weapon].interval - this.weaponTier;
+    return Math.max(0, weapons[this.weapon].interval - this.boostTier);
   }
   volleyIndex = 0;
   special = false;
@@ -231,6 +266,7 @@ export class Game {
     this.count += BigInt(profile.levels.squad);
     this.rate += profile.levels.speed / 2;
     this.weapon = this.startingWeapon = profile.equipped;
+    if (isTech(this.weapon)) this.rank = profile.buildings[this.weapon];
   }
 
   tick = 0;
@@ -287,8 +323,9 @@ export class Game {
         });
     }
     if (due(weaponBeat)) {
-      const offer =
-        this.startingWeapon === "rifle"
+      const offer = isTech(this.startingWeapon)
+        ? this.startingWeapon
+        : this.startingWeapon === "rifle"
           ? this.wave % 2
             ? "pulse"
             : "rocket"
@@ -317,11 +354,19 @@ export class Game {
       first = this.frontEnemy;
     const p = g?.progress ?? first?.progress;
     const weapon = weapons[this.weapon];
+    if (!g && first) {
+      this.volleyIndex++;
+      if (this.weapon === "minigun")
+        this.spin = Math.min(
+          this.spin + 1,
+          tuning(this.rank).rpmBonus + this.boostTier,
+        );
+    } else this.spin = 0;
     this.special =
       !g &&
       !!first &&
       weapon.interval > 0 &&
-      ++this.volleyIndex % this.interval === 0;
+      this.volleyIndex % this.interval === 0;
     this.effect("fire", this.x, p ?? -0.24, visible(this.count));
     if (g) {
       const old = g.tier;
@@ -342,6 +387,8 @@ export class Game {
         return;
       }
       this.kills++;
+      this.profile.stats.kills++;
+      if (target.boss) this.profile.stats.bosses++;
       const earned = target.boss ? reward.boss : reward.regular;
       this.waveCoins += earned;
       this.profile.coins = Math.min(
@@ -356,7 +403,11 @@ export class Game {
     };
     // Dead targets are marked immediately so overlapping blasts never score twice.
     const splash = (origin: Enemy, rocket: boolean) => {
-      const radius = rocket ? blast.rocket : blast.tank;
+      const radius = rocket
+        ? blast.rocket
+        : this.special && this.weapon === "rocket"
+          ? blast.rocket
+          : blast.tank;
       this.effect("blast", origin.x, origin.progress, radius);
       for (const target of this.enemies) {
         if (
@@ -391,6 +442,44 @@ export class Game {
     }
     if (special === "rocket") splash(first, true);
     let damage = this.count + (this.special ? this.count / weapon.divisor : 0n);
+    if (this.critical) {
+      damage += this.count / 2n;
+      this.effect("crit", first.x, first.progress, 1);
+    }
+    if (special === "laser" || special === "tesla") {
+      const laser = special === "laser",
+        spec = tuning(this.rank);
+      let left = laser ? spec.pierce : spec.links;
+      const visited = new Set<Enemy>();
+      let origin = first;
+      // Beam visits consecutive ranks. Lightning jumps to the closest fresh target.
+      while (left--) {
+        let next: Enemy | undefined,
+          best = Infinity;
+        for (const e of this.enemies) {
+          if (!e.hp || visited.has(e) || !sameLane(e.x, this.x)) continue;
+          if (laser) {
+            next = e;
+            break;
+          }
+          const d = distanceSquared(origin, e);
+          if (d < best && d <= 9) {
+            best = d;
+            next = e;
+          }
+        }
+        if (!next) break;
+        visited.add(next);
+        this.effect(
+          laser ? "beam" : "link",
+          next.x,
+          next.progress,
+          visited.size,
+        );
+        hit(next, 1n + (this.count * BigInt(this.rank + 1)) / 16n);
+        origin = next;
+      }
+    }
     if (boosted) damage += this.count / overdrive.divisor;
     let processed = 0;
     function resolve() {
@@ -406,20 +495,14 @@ export class Game {
       resolve();
     }
     if (processed >= 2) {
+      this.profile.stats.chains++;
       this.charges = overdrive.charges;
       this.effect("cascade", pending[0].x, pending[0].progress, processed);
     }
   }
   step() {
     if (this.failed) {
-      if (!--this.failed)
-        Object.assign(
-          this,
-          new Game(this.profile, !this.mirrored, this.journal.save),
-          {
-            effect: this.effect,
-          },
-        );
+      if (!--this.failed) this.restart();
       return;
     }
     if (this.shield) this.shield--;
@@ -455,7 +538,8 @@ export class Game {
     }
     for (const g of this.gates) g.age += (delta * 360) / gateTravel;
     for (const e of this.enemies) e.progress += delta * e.speed;
-    if (this.fire < 120) this.fire += 2 * this.rate;
+    if (this.spin && (this.aimGate || !this.frontEnemy)) this.spin = 0;
+    if (this.fire < 120) this.fire += 2 * this.combatRate;
     if (this.fire >= 120) {
       this.fire -= 120;
       this.volley();
@@ -507,6 +591,7 @@ export class Game {
                 : gain === 1n
                   ? " SOLDIER"
                   : " SOLDIERS");
+        this.profile.stats.gates++;
         this.combo++;
         this.award("graze");
         if (gate.tier === 2) this.award("drone");
@@ -563,6 +648,7 @@ export class Game {
       this.bestMultiplier = 4n;
       this.waveCoins = this.tick = this.kills = 0;
       this.losses = 0n;
+      this.profile.stats.sectors++;
       const choice = this.choices[this.x < 0.5 ? 0 : 1];
       this.stacks = stack(this.stacks, choice);
       this.director = new StageCrescendoDirector(this.wave + 1);

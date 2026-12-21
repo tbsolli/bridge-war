@@ -14,14 +14,16 @@ export function armory(onPurchase: () => void) {
   const balance = document.getElementById("balance")!;
   const receipt = document.getElementById("receipt")!;
   const coins = document.getElementById("coins")!;
-  let last = -1;
+  let last = "";
   function sync() {
-    if (last === profile.coins) return;
-    last = profile.coins;
-    coins.textContent = String(last);
-    coins.style.fontSize = Math.min(4, 19 / String(last).length) + "cqw";
+    const state = JSON.stringify(profile);
+    if (last === state) return;
+    last = state;
+    coins.textContent = String(profile.coins);
+    coins.style.fontSize =
+      Math.min(4, 19 / String(profile.coins).length) + "cqw";
     try {
-      localStorage.setItem(key, JSON.stringify(profile));
+      localStorage.setItem(key, state);
     } catch {
       persistent = false;
     }
@@ -62,7 +64,7 @@ export function armory(onPurchase: () => void) {
     button.innerHTML = "<div><b></b><small></small></div><span></span>";
     button.onclick = () => {
       if (!profile.select(id)) return;
-      last = -1;
+
       render(items[id].name + " · Next run");
       onPurchase();
     };
