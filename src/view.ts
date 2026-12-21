@@ -1,3 +1,5 @@
+import { district, loadout } from "./cyber.ts";
+import { LENGTH, silhouette } from "./StageCrescendoDirector.ts";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Game, visible } from "./game.ts";
@@ -47,6 +49,17 @@ function model(
   part(dark, 0, 0.78, 0, 0.58, 0.4, 0.55, ball);
   part(armor, 0, 0.94, 0, 0.73, 0.61, 0.71, ball);
   part(armor, 0, 0.91, 0.025, 0.73, 0.08, 0.69, ball);
+  // Dark visor wrap and luminous slit read from the overhead camera.
+  part(0x101328, 0, 1.06, 0, 0.69, 0.17, 0.49);
+  part(
+    blue ? 0x51fdff : 0xffce75,
+    0,
+    1.153,
+    blue ? -0.12 : 0.12,
+    0.51,
+    0.035,
+    0.1,
+  );
   if (blue) {
     part(0x174798, 0, 0.53, 0.23, 0.38, 0.37, 0.2);
     part(0x66dfff, 0, 0.61, 0.34, 0.29, 0.065, 0.03);
@@ -140,27 +153,27 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     flat = new T.MeshBasicMaterial();
   const road = pool(box, 800, solid),
     block = road.add;
-  block(0, -0.42, 0, 10, 0.8, 46, 0xafb8c4);
+  block(0, -0.42, 0, 10, 0.8, 46, 0x26304a);
   for (let j = -10; j <= 10; j++) {
-    block(0, 0.001, j * 2, 9.8, 0.012, 0.025, 0x929fae);
-    block(0, 0.01, j * 2, 0.105, 0.02, 1.05, 0xfaf9ed);
+    block(0, 0.001, j * 2, 9.8, 0.012, 0.025, 0x495470);
+    block(0, 0.01, j * 2, 0.105, 0.02, 1.05, 0x8293bb);
     for (const s of [-1, 1]) {
       block(4.96 * s, 0.14, j * 2, 0.32, 0.44, 2, 0x475974);
-      block(4.96 * s, 0.39, j * 2, 0.32, 0.11, 2, 0xd3e1eb);
+      block(4.96 * s, 0.39, j * 2, 0.32, 0.11, 2, 0x54618e);
       block(4.96 * s, 0.42, j * 2, 0.34, 0.12, 0.62, 0x334960);
-      block(4.96 * s, 0.49, j * 2, 0.33, 0.04, 0.39, 0xffb617);
+      block(4.96 * s, 0.49, j * 2, 0.33, 0.04, 0.39, 0x20d4df);
       if (j % 3 === 0) {
         block(s * 5, 0.46, j * 2, 0.5, 0.95, 0.54, 0x425575);
-        block(s * 5, 0.98, j * 2, 0.4, 0.16, 0.43, 0xffdb66);
+        block(s * 5, 0.98, j * 2, 0.4, 0.16, 0.43, 0x95fbff);
       }
     }
   }
   for (const s of [-1, 1]) {
-    block(s * 4.53, 0, 0, 0.104, 0.018, 44, 0xffcf5d);
+    block(s * 4.53, 0, 0, 0.104, 0.018, 44, 0x22b6d9);
     block(s * 4.74, 0, 0, 0.26, 0.014, 44, 0x79899d);
     for (let i = 0; i < 2; i++)
-      block(s * (1.22 + i * 2.2), -0.004, 0, 0.52, 0.012, 44, 0xa7b1bf);
-    block(s * 5.3, -1.6, 0, 0.8, 0.1, 46, 0x087995);
+      block(s * (1.22 + i * 2.2), -0.004, 0, 0.52, 0.012, 44, 0x303a57);
+    block(s * 5.3, -1.6, 0, 0.8, 0.1, 46, 0x172850);
   }
   // Paired chevrons and patched expansion joints.
   for (const side of [-1, 1]) {
@@ -174,7 +187,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
             0.16,
             0.01,
             0.18,
-            0xdce3e6,
+            0x525a76,
           );
     }
     for (let j = 0; j < 7; j++) {
@@ -203,30 +216,41 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     }
   }
   road.upload();
-  const water = new T.Mesh(
+  const city = new T.Mesh(
     new T.PlaneGeometry(80, 100),
     new T.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
+      uniforms: {
+        time: { value: 0 },
+        heat: { value: 0 },
+        sky: { value: new T.Color() },
+        accent: { value: new T.Color() },
+      },
       vertexShader:
         "varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec2 v;uniform float time;
+      fragmentShader: `varying vec2 v;uniform float time,heat;uniform vec3 sky,accent;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(41.5,97.3)))*1437.14);}
     void main(){
-      vec2 uv=v+vec2(0.,time*1.6);
-      float w=sin(uv.y*6.+sin(uv.x*3.))+sin(uv.x*5.+uv.y*3.+time)+sin(uv.y*11.-uv.x*2.);
-      vec3 c=mix(vec3(.015,.49,.73),vec3(.09,.85,.9),smoothstep(5.,10.,abs(v.x))+.08*w);
-      float edge=abs(v.x)-5.68+.09*w;
-      float foam=1.-smoothstep(.0,.58,abs(edge));
-      float band=sin(v.y*1.047+1.57+.28*w);
-      c*=1.-.22*smoothstep(.78,1.,band)*(1.-smoothstep(0.,2.,edge));
-      c+=vec3(.4,.5,.48)*foam*smoothstep(-1.3,1.5,w);
-      c+=.23*smoothstep(1.9,2.5,w)+.38*step(2.72,w);
+      vec2 uv=vec2(abs(v.x)-4.5,v.y+time*.64);
+      vec2 cell=floor(uv/vec2(1.8,3.4));
+      float n=hash(cell);
+      vec2 q=fract(uv/vec2(1.8,3.4));
+      vec3 c=mix(sky,vec3(.12,.025,.15),.42*heat);
+      if(q.x>.09&&q.y>.045){
+        c*=.32+.36*n;
+        vec2 pane=fract(q*vec2(6.,14.));
+        if(pane.x<.51&&pane.y<.51&&hash(floor(uv*vec2(3.,4.)))>.61)c+=accent*(.18+.24*n);
+        if(q.x<.12||q.y<.065)c+=accent*.36;
+        if(q.y>.68&&q.y<.85&&q.x>.24&&q.x<.74)c*=.24;
+      }
+      float streak=fract(v.y*.08+time*.35+hash(vec2(floor(v.x*12.),0.)));
+      if(streak>.94&&fract(v.x*12.)<.07)c+=accent*.24;
       gl_FragColor=vec4(c,1.);
     }`,
     }),
   );
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = -1.7;
-  scene.add(water);
+  city.rotation.x = -Math.PI / 2;
+  city.position.y = -1.7;
+  scene.add(city);
   const paint = new T.MeshLambertMaterial({ vertexColors: true });
   const kits = {
     rifle: model(true),
@@ -249,7 +273,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     }),
   );
   const shots = pool(box, 640, flat),
-    trim = pool(box, 80, flat);
+    trim = pool(box, 360, flat);
   const lane = new T.Mesh(
     new T.PlaneGeometry(4.55, 28),
     new T.MeshBasicMaterial({
@@ -326,7 +350,14 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     angle: number;
     gold: boolean;
   }[] = [];
+  let grazed = -5;
   function effect(type: string, x: number, p: number, n: number) {
+    if (type === "graze") grazed = time;
+    if (type === "shatter") {
+      bursts.push({ start: time, x: X(x), z: 7, radius: 1.7 });
+      for (let i = 0; i < 22 && sparks.length < 240; i++)
+        sparks.push({ start: time, x: X(x), z: 7, angle: i * 2.4, gold: true });
+    }
     if (type === "blast" && bursts.length < 16) {
       bursts.push({
         start: time + Math.min(0.18, sequence++ * 0.08),
@@ -378,11 +409,213 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
   function draw(dt: number) {
     time += dt;
     blues.mesh.geometry = kits[game.weapon];
-    water.material.uniforms.time.value = time;
+    const zone = district(game.wave),
+      kit = loadout(game.journal.save);
+    city.material.uniforms.sky.value.setHex(zone.sky).convertLinearToSRGB();
+    city.material.uniforms.accent.value.setHex(zone.edge).convertLinearToSRGB();
+    city.material.uniforms.time.value = reduced.matches
+      ? 0
+      : game.distance * 0.42;
+    city.material.uniforms.heat.value = game.tension;
+    sun.color.setRGB(1, 1 - 0.09 * game.tension, 1 - 0.16 * game.tension);
     for (const b of dynamic) b.mesh.count = 0;
     lane.position.set(game.x < 0.5 ? -2.35 : 2.35, 0.026, -7);
     for (let i = 0; i < 26; i++)
       trim.add(-4.5 + i * 0.36, 0.04, 7, 0.24, 0.024, 0.055, 0xeaffff);
+    for (const side of [-1, 1]) {
+      trim.add(side * 4.8, 0.52, 0, 0.09, 0.05, 42, zone.light);
+      for (let i = 0; i < 10; i++) {
+        const z = i * 3.2 - 18 + (reduced.matches ? 0 : game.distance % 3.2);
+        trim.add(side * 5.76, -0.55, z, 1.1, 0.85, 2.1, 0x10142c);
+        trim.add(side * 5.72, -0.09, z, 0.72, 0.04, 0.11, zone.edge);
+        // Passing service towers with recessed signs outside the crash rails.
+        if (i % 3 === 0) {
+          const x = side * 6.25;
+          trim.add(x, 0.74, z, 1.18, 2.8, 1.65, 0x0b1223);
+          trim.add(x, 2.19, z, 0.85, 0.12, 1.31, 0x263452);
+          trim.add(x, 2.27, z, 0.12, 0.05, 1, zone.edge);
+          for (let j = 0; j < 4; j++)
+            trim.add(
+              x - side * 0.35,
+              0.74 + j * 0.28,
+              z + 0.84,
+              0.28 + j * 0.12,
+              0.08,
+              0.05,
+              zone.edge,
+            );
+        }
+      }
+    }
+    for (const shard of game.shards) {
+      const x = X(shard.x),
+        z = 7 + game.distance - shard.at;
+      trim.add(x, shard.y + 0.48, z, 0.26, 0.48, 0.24, 0x27ffd4);
+      trim.add(x, shard.y + 0.48, z, 0.42, 0.24, 0.28, 0x8affec);
+      trim.add(x, shard.y + 0.48, z, 0.13, 0.28, 0.31, 0xf1ffff);
+    }
+    for (const r of game.obstacles) {
+      const body = silhouette(r, game.distance);
+      const z = 7 + game.distance - r.at,
+        x = X(body.x),
+        w = body.halfWidth * 20,
+        h = r.height;
+      const color =
+        r.kind === "laser"
+          ? 0xff2762
+          : r.kind === "drone"
+            ? 0xff8b00
+            : 0xfb46d9;
+      const depth = r.halfDepth * 2;
+      trim.add(x, h * 0.5, z, w, h, depth, 0x080a18);
+      trim.add(x, h, z, w, 0.08, depth, color);
+      trim.add(x, h + 0.03, z, w * 0.9, 0.05, depth * 0.4, 0xffffff);
+      for (const side of [-1, 1]) {
+        trim.add(
+          x + side * (w / 2 - 0.08),
+          h * 0.5,
+          z,
+          0.16,
+          h,
+          depth + 0.04,
+          color,
+        );
+        if (r.kind === "drone") {
+          trim.add(
+            x + side * w * 0.32,
+            h + 0.08,
+            z,
+            0.81,
+            0.11,
+            0.76,
+            0x212344,
+          );
+          trim.add(
+            x + side * w * 0.32,
+            h + 0.15,
+            z,
+            0.69,
+            0.04,
+            0.15,
+            0xffbf53,
+          );
+        }
+        if (r.peak && r.kind !== "laser") {
+          trim.add(
+            x + side * w * 0.235,
+            h * 0.55,
+            z + depth / 2,
+            w * 0.36,
+            h * 0.73,
+            0.06,
+            0x712398,
+          );
+          trim.add(
+            x + side * w * 0.235,
+            h * 0.55,
+            z + depth / 2 + 0.05,
+            w * 0.25,
+            0.09,
+            0.06,
+            0xffffff,
+          );
+        }
+        if (r.kind !== "drone")
+          trim.add(x + side * 0.38, h + 0.04, z, 0.04, 0.04, 2.3, 0x22faff);
+      }
+      trim.add(
+        x,
+        h * 0.56,
+        z + depth / 2,
+        r.kind === "drone" ? 0.7 : w * 0.92,
+        0.18,
+        0.08,
+        color,
+      );
+      trim.add(
+        x,
+        h * 0.56,
+        z + depth / 2 + 0.055,
+        r.kind === "drone" ? 0.38 : w * 0.9,
+        0.067,
+        0.04,
+        0xffffff,
+      );
+    }
+    if (game.shield || (!reduced.matches && time - grazed < 0.28)) {
+      for (let i = 0; i < 22; i++) {
+        const t = i * 0.29;
+        trim.add(
+          X(game.x) + 1.65 * Math.cos(t),
+          0.56 + 0.29 * Math.sin(t * 4 + time * 26),
+          7 + Math.sin(t),
+          0.3,
+          0.12,
+          0.23,
+          i % 3 ? 0x19edff : 0xffffff,
+        );
+      }
+    }
+    if (kit)
+      for (let i = 0; i < 12; i++) {
+        const shift =
+          kit.trail === "Glitch ribbon"
+            ? 0.21 * Math.sin(i * 3 + time * 12)
+            : 0;
+        trim.add(
+          X(game.x) + shift,
+          0.09,
+          7.6 + i * 0.29,
+          kit.trail === "Monochrome scanline" ? 1.35 : 0.5,
+          0.06,
+          0.16,
+          kit.trail === "Amber ion wake"
+            ? 0xff9b18
+            : kit.trail === "Monochrome scanline"
+              ? 0xffffff
+              : 0x29ffff,
+        );
+      }
+    if (game.stage.phase === "breather") {
+      const z = 7 + game.distance - LENGTH;
+      for (const side of [-1, 1]) {
+        const tint = side < 0 ? 0x22ffe6 : 0xff55dc;
+        for (const edge of [-1, 1])
+          trim.add(side * 2.35 + edge * 2.14, 1.6, z, 0.18, 3.2, 0.4, tint);
+        trim.add(side * 2.35, 3.25, z, 4.45, 0.16, 0.35, tint);
+        trim.add(side * 2.35, 3.31, z, 3.8, 0.08, 0.18, 0xffffff);
+      }
+      for (let i = 0; i < 18; i++)
+        for (let j = 0; j < 2; j++)
+          trim.add(
+            (i - 8.5) * 0.48,
+            0.06,
+            z + j * 0.44,
+            0.48,
+            0.06,
+            0.44,
+            (i + j) % 2 ? 0xfff6ce : 0x172541,
+          );
+      for (const coin of game.pickups) {
+        const x = X(coin.x),
+          z = 7 + game.distance - coin.at;
+        trim.add(x, 0.65, z, 0.84, 0.84, 0.5, 0xffac08);
+        trim.add(x, 0.65, z + 0.03, 0.58, 0.98, 0.56, 0xffdc33);
+        trim.add(x, 0.7, z + 0.33, 0.15, 0.6, 0.08, 0xffffbb);
+      }
+    }
+    if (!reduced.matches)
+      for (let i = 0; i < 7; i++)
+        for (const side of [-1, 1])
+          trim.add(
+            side * 4.57,
+            0.07,
+            7 - ((i * 3 + 120 - game.distance) % 21),
+            0.11,
+            0.04,
+            0.92,
+            0xfff8be,
+          );
     function unit(
       blue: boolean,
       x: number,
@@ -391,6 +624,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       i: number,
       explosive = false,
     ) {
+      const lift = blue ? game.height : 0;
       const boss = s > 2;
       const phase = time * (boss ? 7 : 15) + i * 1.7;
       const stride = Math.sin(phase);
@@ -398,7 +632,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       for (const side of [-1, 1]) {
         boots.add(
           x + side * 0.135 * s,
-          (0.19 + Math.max(0, side * Math.cos(phase)) * 0.1) * s,
+          lift + (0.19 + Math.max(0, side * Math.cos(phase)) * 0.1) * s,
           z + stride * side * 0.165 * s,
           0.21 * s,
           0.33 * s,
@@ -406,11 +640,12 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
           blue ? 0x082768 : 0x72142b,
         );
       }
+      if (blue && kit) trim.add(x, lift + 1.045, z, 0.4, 0.06, 0.16, kit.visor);
       if (blue && time - fired < 0.068) {
         const f = 1 - (time - fired) / 0.068;
         flashes.add(
           x + 0.21,
-          0.59,
+          lift + 0.59,
           z - 0.82,
           0.36 * f,
           0.36 * f,
@@ -419,7 +654,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         );
         flashes.add(
           x + 0.21,
-          0.61,
+          lift + 0.61,
           z - 0.82,
           0.24 * f,
           0.24 * f,
@@ -438,7 +673,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
             : 0;
       group.add(
         x,
-        0.075 + bounce * s,
+        lift + 0.075 + bounce * s,
         z + recoil,
         s,
         s,

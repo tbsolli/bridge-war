@@ -1,40 +1,40 @@
+import {
+  bonuses,
+  mods,
+  portals,
+  stack,
+  record,
+  readSave,
+  startSector,
+  type Stacks,
+} from "./cyber.ts";
 import { Profile, weapons, reward, type Weapon } from "./progression.ts";
-export const HZ = 60,
-  WAVE = 30 * HZ;
+export { difficulty, expectedDps } from "./StageCrescendoDirector.ts";
+import {
+  START_COUNT,
+  START_RATE,
+  MAX_RATE,
+  StageCrescendoDirector,
+  HZ,
+  LENGTH,
+  runner,
+  silhouette,
+  jumpHeight,
+  gateBeats,
+  gateTravel,
+  weaponBeat,
+  redTravel,
+  bossTravel,
+  bossAt,
+  railLead,
+  finishRunway,
+  type Rail,
+} from "./StageCrescendoDirector.ts";
+export { HZ };
 export const visible = (count: bigint) => Number(count > 40n ? 40n : count);
 export const clamp = (x: number) => Math.min(0.9, Math.max(0.1, x));
-const START_COUNT = 8n,
-  START_RATE = 4,
-  MAX_RATE = 10;
 const MULTIPLIER_QUARTERS = [6n, 7n, 8n] as const;
 
-// Benchmark a tier-one claim on both additions and the rate gate each wave.
-// Ignore temporary reinforcements and actual player choices.
-export function expectedDps(wave: number) {
-  return (
-    (START_COUNT + 6n * BigInt(wave)) *
-    BigInt(Math.min(MAX_RATE, START_RATE + wave))
-  );
-}
-export function difficulty(k: number) {
-  const dps = expectedDps(k + 1);
-  // Calibrate the unboosted firing window to the original 321 HP opener.
-  const base = expectedDps(1);
-  const width = Math.min(12, 5 + Math.floor(k / 2));
-  // Two ranks per second approach the benchmark DPS as waves advance.
-  const sustainableHP =
-    (dps * BigInt(Math.min(110, 80 + 4 * k))) / BigInt(200 * width);
-  const redHP = (4n * 3n ** BigInt(k) + 2n ** BigInt(k) - 1n) / 2n ** BigInt(k);
-  return {
-    width,
-    hp: redHP < sustainableHP ? redHP : sustainableHP,
-    bossHP:
-      (321n * dps * BigInt(Math.min(235, 100 + 19 * k)) + base * 100n - 1n) /
-      (base * 100n),
-    travel: Math.max(165, 335 - 18 * k),
-    bossTravel: Math.max(300, 480 - 21 * k),
-  };
-}
 export type Enemy = {
   x: number;
   progress: number;
@@ -94,6 +94,13 @@ export class Gate {
 }
 export type Effect = (
   type:
+    | "graze"
+    | "shatter"
+    | "shield"
+    | "shard"
+    | "unlock"
+    | "finish"
+    | "pickup"
     | "blast"
     | "cascade"
     | "arc"
@@ -111,22 +118,93 @@ export type Effect = (
 const sameLane = (a: number, b: number) => a < 0.5 === b < 0.5;
 // Only new spawns change sides. Switch on gate beats so both streams stay readable.
 const switches = [
-  [6, 12],
-  [6, 17],
-  [6, 12, 17],
+  [22, 44],
+  [22, 66],
+  [22, 44, 66],
 ];
 const enemySides = [0.25, 0.75, 0.75, 0.25, 0.75, 0.25, 0.25, 0.75];
 export class Game {
+  director = new StageCrescendoDirector();
+  distance = 0;
+  get stage() {
+    return this.director.sample(this.distance);
+  }
+  get wave() {
+    return this.director.stageIndex;
+  }
+  get stageProgress() {
+    return this.stage.stageProgress;
+  }
+  get tension() {
+    return this.stage.tension;
+  }
+  rows = this.director.rows();
+  plan: Rail[];
+  obstacles: (Rail & { near?: boolean })[] = [];
+  shards: { at: number; x: number; y: number }[] = [];
+  journal = startSector(1, readSave(null));
+  stacks: Stacks = [0, 0, 0, 0];
+  get perks() {
+    return bonuses(this.stacks);
+  }
+  get choices() {
+    return portals(this.wave);
+  }
+  combo = 0;
+  cleanPeak = false;
+  charge = 0;
+  shield = 0;
+  freeze = 0;
+  burstQueued = false;
+  jumpDuration = 0;
+  overclock() {
+    if (
+      !this.failed &&
+      this.stage.phase === "peak" &&
+      this.charge >= 100 &&
+      !this.shield
+    )
+      this.burstQueued = true;
+  }
+  award(key: Parameters<typeof record>[1], amount = 1) {
+    const prior = this.journal.save;
+    this.journal = record(this.journal, key, amount);
+    if (this.journal.save.unlocked.length > prior.unlocked.length)
+      this.effect("unlock", this.x, 1, 1, key);
+  }
+  collect(base: number) {
+    const n = Math.floor(
+      base * this.perks.multiplier * (1 + Math.min(5, this.combo) * 0.2),
+    );
+    this.award("shards", n);
+    if (!this.shield)
+      this.charge = Math.min(100, this.charge + base * 14 * this.perks.charge);
+  }
+  pickups: { x: number; at: number }[] = [];
+  switchTicks = 0;
+  jumpTicks = 0;
+  jumpQueued = false;
+  jump() {
+    if (!this.failed && !this.jumpTicks) this.jumpQueued = true;
+  }
+  get height() {
+    return this.jumpTicks
+      ? jumpHeight((this.jumpDuration - this.jumpTicks) / HZ)
+      : 0;
+  }
   mirrored: boolean;
   enemyLane(wave: number) {
     const center = enemySides[(wave - 1) % enemySides.length];
     return this.mirrored ? 1 - center : center;
   }
   get enemyX() {
+    return this.sideAt(this.distance);
+  }
+  sideAt(distance: number) {
     const start = this.enemyLane(this.wave);
     const beats = switches[(this.wave - 1) % switches.length];
     let x = start;
-    for (const beat of beats) if (this.tick >= beat * HZ) x = 1 - x;
+    for (const beat of beats) if (distance >= beat) x = 1 - x;
     return x;
   }
   get gateX() {
@@ -156,15 +234,21 @@ export class Game {
   special = false;
   charges = 0;
   waveCoins = 0;
-  constructor(profile = new Profile(), mirrored = false) {
+  constructor(
+    profile = new Profile(),
+    mirrored = false,
+    save = readSave(null),
+  ) {
+    this.journal = startSector(1, save);
     this.mirrored = mirrored;
+    this.plan = this.director.rails(mirrored);
     this.x = this.target = this.enemyX;
     this.profile = profile;
     this.count += BigInt(profile.levels.squad);
     this.rate += profile.levels.speed / 2;
     this.weapon = this.startingWeapon = profile.equipped;
   }
-  wave = 1;
+
   tick = 0;
   failed = 0;
   count = START_COUNT;
@@ -178,36 +262,62 @@ export class Game {
   losses = 0n;
   enemies: Enemy[] = [];
   gates: Gate[] = [];
-  rules = difficulty(0);
+  rules = this.director.combat;
   effect: Effect = () => {};
-  spawn(boss = false, offset = 0, charged = false) {
+  spawn(boss = false, offset = 0, charged = false, center = this.enemyX) {
     const d = this.rules,
       w = boss ? 1 : d.width,
-      hp = boss ? d.bossHP : d.hp,
-      center = this.enemyX;
+      hp = boss ? d.bossHP : d.hp;
     for (let i = 0; i < w; i++)
       this.enemies.push({
         x: center + (center < 0.5 ? 1 : -1) * 0.42 * ((i + 0.5) / w - 0.5),
         progress: offset,
-        speed: 1 / (boss ? d.bossTravel : d.travel),
+        speed: 1 / (boss ? bossTravel : redTravel),
         hp,
         max: hp,
         boss,
         explosive: charged && !boss && i === Math.floor(w / 2),
       });
   }
-  schedule() {
-    const t = this.tick / HZ;
-    if (!Number.isInteger(t)) return;
-    if (t === 0)
+  schedule(end = this.distance + this.stage.speed / HZ) {
+    const due = (at: number) => this.distance <= at && at < end;
+    if (due(0))
       for (let j = 5; j > 0; j--)
         this.spawn(false, j * 0.054, j === 3 || j === 2);
-    if (t < 20 && (t % 2 === 0 || (t >= 5 && t < 18))) {
-      const pair = t === 6 || t === 10 || t === 14;
-      this.spawn(false, 0, pair);
-      this.spawn(false, -0.054, pair);
+    for (const [i, at] of this.rows.entries())
+      if (due(at)) {
+        const pair = i >= 4 && i % 4 === 0;
+        this.spawn(false, 0, pair, this.sideAt(at));
+        this.spawn(false, -0.054, pair, this.sideAt(at));
+      }
+    for (const [i, r] of this.plan.entries()) {
+      if (
+        due(r.at - railLead) &&
+        this.director.validChunk(
+          r,
+          this.plan[i - 1],
+          this.distance,
+          {
+            x: this.x,
+            switchRemaining: this.switchTicks / HZ,
+            jumpReadyIn: this.jumpTicks / HZ,
+          },
+          { ...runner, recovery: this.perks.recovery },
+        )
+      ) {
+        this.obstacles.push({ ...r });
+        for (let k = -1; k <= 1; k++)
+          this.shards.push({ at: r.at + k * 0.8, x: r.x, y: k ? 1.18 : 1.85 });
+      }
     }
-    if (t === 4) {
+    if (due(finishRunway)) {
+      for (let i = 0; i < 3; i++)
+        this.pickups.push({
+          at: finishRunway + 2 + i * 2.7,
+          x: i === 1 ? 0.75 : 0.25,
+        });
+    }
+    if (due(weaponBeat)) {
       const offer =
         this.startingWeapon === "rifle"
           ? this.wave % 2
@@ -220,10 +330,15 @@ export class Game {
       gate.age = 120;
       this.gates.push(gate);
     }
-    if (t === 20) this.spawn(true);
-    const kind = [0, 6, 12, 17].indexOf(t);
+    if (due(bossAt)) this.spawn(true);
+    const kind = gateBeats.findIndex(due);
     if (kind >= 0) {
-      const gate = new Gate(kind, this.count, undefined, this.gateX);
+      const gate = new Gate(
+        kind,
+        this.count,
+        undefined,
+        1 - this.sideAt(gateBeats[kind]),
+      );
       if (kind === 0) gate.age = 144;
       this.gates.push(gate);
     }
@@ -326,17 +441,54 @@ export class Game {
   step() {
     if (this.failed) {
       if (!--this.failed)
-        Object.assign(this, new Game(this.profile, !this.mirrored), {
-          effect: this.effect,
-        });
+        Object.assign(
+          this,
+          new Game(this.profile, !this.mirrored, this.journal.save),
+          {
+            effect: this.effect,
+          },
+        );
       return;
     }
+    if (this.freeze) {
+      this.freeze--;
+      return;
+    }
+    if (this.shield) this.shield--;
+    if (this.burstQueued) {
+      this.shield = 3 * HZ;
+      this.charge = 0;
+      this.burstQueued = false;
+      this.effect("shield", this.x, 1, 1);
+    }
     const previousX = this.x;
-    this.x += (this.target - this.x) * 0.31;
-    if (Math.abs(this.target - this.x) < 0.0001) this.x = this.target;
-    this.schedule();
-    for (const g of this.gates) g.age++;
-    for (const e of this.enemies) e.progress += e.speed;
+    if (this.switchTicks) this.switchTicks--;
+    if (this.jumpTicks) this.jumpTicks--;
+    if (this.jumpQueued)
+      this.jumpDuration = this.jumpTicks = Math.round(
+        (runner.airtime + this.perks.recovery) * HZ,
+      );
+    this.jumpQueued = false;
+    const dx = runner.horizontalSpeed / HZ;
+    const candidate =
+      this.x + Math.max(-dx, Math.min(dx, this.target - this.x));
+    if (sameLane(candidate, this.x) || !this.switchTicks) {
+      this.x = candidate;
+      if (!sameLane(this.x, previousX))
+        this.switchTicks = Math.ceil(runner.switchCooldown * HZ);
+    }
+    const delta = this.stage.speed / HZ;
+    this.schedule(this.distance + delta);
+    const previousDistance = this.distance;
+    this.distance += delta;
+    if (previousDistance < bossAt && this.distance >= bossAt)
+      this.cleanPeak = this.combo > 0;
+    if (previousDistance < finishRunway && this.distance >= finishRunway) {
+      if (this.cleanPeak) this.award("clean");
+      this.shield = 0;
+    }
+    for (const g of this.gates) g.age += (delta * 360) / gateTravel;
+    for (const e of this.enemies) e.progress += delta * e.speed;
     if (this.fire < 120) this.fire += 2 * this.rate;
     if (this.fire >= 120) {
       this.fire -= 120;
@@ -385,7 +537,7 @@ export class Game {
             : "+" +
               gain +
               (gate.kind === 3
-                ? " THIS WAVE"
+                ? " THIS SECTOR"
                 : gain === 1n
                   ? " SOLDIER"
                   : " SOLDIERS");
@@ -400,14 +552,74 @@ export class Game {
       else this.enemies[kept++] = e;
     }
     this.enemies.length = kept;
+    while (this.shards.length && this.shards[0].at <= this.distance) {
+      const shard = this.shards.shift()!;
+      if (
+        Math.abs(shard.x - this.x) <= this.perks.pull &&
+        Math.abs(shard.y - this.height) < 0.64
+      ) {
+        this.collect(1);
+        this.effect("shard", shard.x, 1, 1);
+      }
+    }
+    for (let i = this.obstacles.length - 1; i >= 0; i--) {
+      const r = this.obstacles[i],
+        remaining = r.at - this.distance,
+        reach = r.halfDepth + runner.halfDepth;
+      if (remaining > reach) continue;
+      const body = silhouette(r, this.distance);
+      const gap = Math.abs(this.x - body.x) - body.halfWidth - runner.halfWidth;
+      const above = this.height - r.height;
+      if (remaining >= -reach) {
+        if (gap <= 0 && above < 0) {
+          if (this.shield) {
+            const glass = r.kind === "laser";
+            this.award(glass ? "glass" : "crate", glass ? 1 : 2);
+            this.collect(5);
+            this.effect("shatter", body.x, 1, glass ? 1 : 2);
+          } else loss += r.peak ? 3n : 2n;
+        } else {
+          if (
+            !this.shield &&
+            gap <= this.perks.graze &&
+            above <= this.perks.graze * 4
+          )
+            r.near = true;
+          continue;
+        }
+      } else if (r.near && !this.shield) {
+        this.combo++;
+        this.award("graze");
+        if (r.kind === "drone") this.award("drone");
+        this.collect(3);
+        this.freeze = 2;
+        this.effect("graze", body.x, 1, this.combo);
+      }
+      this.obstacles.splice(i, 1);
+    }
+    while (this.pickups.length && this.pickups[0].at <= this.distance) {
+      const coin = this.pickups.shift()!;
+      if (sameLane(this.x, coin.x)) {
+        this.profile.coins = Math.min(
+          Number.MAX_SAFE_INTEGER,
+          this.profile.coins + 5,
+        );
+        this.waveCoins += 5;
+        this.effect("pickup", coin.x, 1, 5);
+      }
+    }
+    if (this.shield) loss = 0n;
     if (loss) {
+      this.combo = 0;
+      if (this.stage.phase === "peak") this.cleanPeak = false;
       this.effect("loss", this.x, 1, Number(loss));
       this.losses += loss;
       this.temporary = this.temporary > loss ? this.temporary - loss : 0n;
       this.count = this.count > loss ? this.count - loss : 0n;
     }
+    this.tick++;
     if (!this.count) this.failed = HZ;
-    else if (++this.tick === WAVE) {
+    else if (this.distance >= LENGTH) {
       if (this.borrowed) {
         this.weapon = this.startingWeapon;
         this.weaponTier = 0;
@@ -420,7 +632,15 @@ export class Game {
       this.bestMultiplier = 4n;
       this.waveCoins = this.tick = this.kills = 0;
       this.losses = 0n;
-      this.rules = difficulty(this.wave++);
+      const choice = this.choices[this.x < 0.5 ? 0 : 1];
+      this.stacks = stack(this.stacks, choice);
+      this.director = new StageCrescendoDirector(this.wave + 1);
+      this.journal = startSector(this.wave, this.journal.save);
+      this.distance = 0;
+      this.rows = this.director.rows();
+      this.plan = this.director.rails(this.mirrored);
+      this.rules = this.director.combat;
+      this.effect("finish", 0.5, 1, this.wave, mods[choice].name);
     }
   }
 }

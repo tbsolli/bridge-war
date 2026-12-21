@@ -67,12 +67,12 @@ try {
   await page.setViewportSize({ width: 360, height: 600 });
   const b = await page.locator("canvas").boundingBox();
   assert.ok(Math.abs(b.width / b.height - 9 / 16) < 0.001);
-  await advance(1300);
+  await advance(870);
   assert.equal(await page.locator("#bonus").textContent(), "+3 SOLDIERS");
   assert.equal(await page.locator("#count").textContent(), "11");
   await advance(1500);
   assert.ok(await page.locator("#overlay").isVisible());
-  await advance(1100);
+  await advance(950);
   assert.equal(await page.locator("#count").textContent(), "8");
   assert.ok(
     await page
@@ -107,89 +107,106 @@ try {
     .locator(".gate")
     .first()
     .evaluate((node) => getComputedStyle(node).borderColor);
+  await page.locator("#debug-toggle").tap();
   await page.locator("#resume").tap();
-  await advance(1000);
+  const debug = page.locator("#debug");
+  assert.match(await debug.textContent(), /stageIndex 1 · build/);
+  async function travel(to) {
+    for (let i = 0; i < 80; i++) {
+      const d = await page
+        .locator("#wave i")
+        .evaluate((el) => parseFloat(el.style.transform.slice(7)) * 120);
+      if (d >= to - 0.03) return;
+      await advance(Math.max(17, Math.min(200, (to - d) * 205)));
+    }
+    throw Error("Failed to reach " + to + " at " + (await debug.textContent()));
+  }
+  await travel(5.7);
   assert.ok(await page.locator("#streak").isVisible());
   assert.equal(await page.locator("#cascade").textContent(), "CHAIN ×2");
-  assert.match(await page.locator("#boost").textContent(), /25%/);
-  await page.screenshot({ path: "/tmp/streak.png" });
-  async function untilClock(sec) {
-    for (let i = 0; i < 80; i++) {
-      if (
-        (await page.locator("#clock").textContent()) ===
-        "0:" + String(sec).padStart(2, "0")
-      )
-        return;
-      await advance(100);
-    }
-    assert.fail("Missed countdown " + sec);
-  }
-  await untilClock(28);
-  await advance(350);
+  await travel(6.7);
   await drag("touchCancel", true);
-  await untilClock(26);
+  await travel(12.1);
   await drag("touchCancel");
-  await untilClock(24);
-  await page.screenshot({ path: "/tmp/weapon.png" });
+  await travel(15.65);
+  for (const [type, y] of [
+    ["touchStart", 480],
+    ["touchMove", 400],
+    ["touchEnd", 0],
+  ]) {
+    await session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: y ? [{ x: 190, y }] : [],
+    });
+    await advance(32);
+  }
+  await travel(17);
+  await page.screenshot({ path: "/tmp/jump.png" });
+  assert.match(await page.locator("#data").textContent(), /◆ [1-3]/);
+  await travel(21.85);
   assert.match(await page.locator(".gate.weapon b").textContent(), /PULSE/);
-  await advance(750);
   await drag("touchCancel", true);
-  await untilClock(22);
+  await travel(27.45);
   await drag("touchCancel");
   assert.match(await page.locator("#equipped").textContent(), /PULSE/);
-  await advance(950);
+  await travel(31.85);
   await drag("touchCancel", true);
-  const large = page.locator(".gate").first();
-  assert.ok(await large.evaluate((node) => parseFloat(node.style.left) > 50));
-  await page.screenshot({ path: "/tmp/mixed.png" });
-  await untilClock(20);
-  await advance(700);
+  await page.keyboard.press("Space");
+  await travel(36.3);
   await drag("touchCancel");
-  await untilClock(18);
+  await travel(42.1);
   await drag("touchCancel", true);
-  await untilClock(16);
-  await advance(300);
+  for (const d of [47.7, 62.9]) {
+    await travel(d);
+    await page.keyboard.press("Space");
+  }
+  await travel(64.1);
   await drag("touchCancel");
-  await untilClock(14);
-  await advance(650);
-  await drag("touchCancel", true);
-  const multi = page.locator(".gate.multiplier");
-  await untilClock(12);
-  await drag("touchCancel");
-  await untilClock(11);
+  await travel(75);
   assert.equal(await page.locator("#boss b").textContent(), "321");
-  await untilClock(10);
-  await advance(350);
+  await travel(79.5);
+  await page.keyboard.press("Space");
+  await travel(79.9);
   await drag("touchCancel", true);
-  await untilClock(8);
-
+  await travel(85.6);
+  const multi = page.locator(".gate.multiplier");
   assert.notEqual(
     await multi.evaluate((node) => getComputedStyle(node).borderColor),
     additive,
   );
-  assert.match(
-    await multi.evaluate((node) => getComputedStyle(node, "::before").content),
-    /THIS WAVE/,
-  );
-  assert.equal(await multi.locator("b").textContent(), "×2");
-  await page.screenshot({ path: "/tmp/brute.png" });
-  for (let i = 0; i < 22 && (await multi.count()); i++) await advance(100);
-  assert.match(await page.locator("#bonus").textContent(), /THIS WAVE/);
+  assert.match(await multi.locator("b").textContent(), /×/);
+  assert.match(await debug.textContent(), /peak/);
+  await page.screenshot({ path: "/tmp/peak.png" });
+  await page.locator("#overclock").tap();
+  await advance(32);
+  assert.equal(await page.locator("#overclock").textContent(), "PHASE SHIELD");
+  await travel(86.2);
   await drag("touchCancel");
-  for (
-    let i = 0;
-    i < 27 && !(await page.locator("#victory").textContent());
-    i++
-  )
-    await advance(200);
+  assert.match(await page.locator("#bonus").textContent(), /THIS SECTOR/);
+  for (const d of [89, 98.35, 107.3]) {
+    await travel(d);
+    await page.keyboard.press("Space");
+  }
+  await travel(112);
+  assert.match(await debug.textContent(), /breather/);
   assert.match(
     await page.locator("#victory").textContent(),
     /BRUTE DOWN.*40 COINS/,
   );
-  await page.screenshot({ path: "/tmp/victory.png" });
-  await untilClock(2);
-  assert.equal(await page.locator("#next-lanes").count(), 0);
-  await page.screenshot({ path: "/tmp/next-lanes.png" });
+  assert.match(
+    await page.locator("#firewall").textContent(),
+    /Mag-Coil.*Capacitor/s,
+  );
+  await page.screenshot({ path: "/tmp/breather.png" });
+  await advance(2250);
+  assert.match(await debug.textContent(), /stageIndex 2 · build/);
+  assert.match(await debug.textContent(), /raised rails/);
+  assert.equal(
+    await page.locator("#pulse").textContent(),
+    "SECTOR 2 · Capacitor",
+  );
+  await page.keyboard.press("d");
+  assert.ok(await debug.isHidden());
   await page.locator("#pause").tap();
   await page.locator("#shop").tap();
   await page.screenshot({ path: "/tmp/shop.png" });

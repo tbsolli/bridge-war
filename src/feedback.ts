@@ -45,6 +45,7 @@ export function feedback() {
     volume: number,
     delay = 0,
     wave: OscillatorType = "sine",
+    cutoff?: number,
   ) {
     if (!preferences.sound || audio?.state !== "running") return;
     const t = audio.currentTime + delay,
@@ -56,11 +57,29 @@ export function feedback() {
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(volume, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    o.connect(g).connect(audio.destination);
+    if (cutoff) {
+      const filter = audio.createBiquadFilter();
+      filter.frequency.value = cutoff;
+      o.connect(filter).connect(g);
+    } else o.connect(g);
+    g.connect(audio.destination);
     o.start(t);
     o.stop(t + length);
   }
   const play: Effect = (type, _x, _p, n) => {
+    if (type === "graze") {
+      const note = 440 * 2 ** (Math.min(n, 12) / 12);
+      tone(note, note * 1.5, 0.14, 0.062);
+      if (preferences.vibration) navigator.vibrate?.(12);
+    }
+    if (type === "shard" || type === "pickup") tone(987, 1318, 0.09, 0.027);
+    if (type === "shield" || type === "shatter")
+      tone(140, 880, 0.3, 0.075, 0, "triangle");
+    if (type === "finish")
+      [392, 494, 587, 784, 988].forEach((f, i) =>
+        tone(f, f, 0.32, 0.05, i * 0.075),
+      );
+
     const heavy = type === "hit" && n >= 20;
     if (type === "fire") tone(315, 48, 0.086, 0.069, 0, "triangle");
     if (
@@ -104,5 +123,16 @@ export function feedback() {
     tone(f, f, 0.15, 0.04);
     tone(f * 1.5, f * 1.5, 0.12, 0.023, 0.04);
   }
-  return { enable, play, special, chord };
+  let beat = 0,
+    index = 0;
+  const bass = [98, 147, 196, 147, 110, 165, 220, 147];
+  function music(tension: number, dt: number) {
+    if (!preferences.sound || audio?.state !== "running") return;
+    beat += (dt * (88 + 34 * tension)) / 60;
+    if (beat < 1) return;
+    beat -= 1;
+    const note = bass[index++ % bass.length];
+    tone(note, note, 0.34, 0.029, 0, "triangle", 260 + 1100 * tension);
+  }
+  return { enable, play, special, chord, music };
 }

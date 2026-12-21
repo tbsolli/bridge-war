@@ -1,10 +1,18 @@
 # bridge-war
 
-## Bridge Watch
+## Bridge Watch · Neon Skyway
 
 [Play Bridge Watch](https://tbsolli.github.io/bridge-war/)
 
-Drag horizontally to move. Your squad fires automatically. New enemies and gates swap sides two or three times per wave without warning. Clear the nearest enemies in your lane to shoot the gate behind them. Stay in the gate’s lane as it reaches the squad to collect it. Gold gates lend the entire squad a pulse rifle or rocket launcher for the rest of the wave. Charge the gate to increase special-shot frequency. Additions last for the run. Violet multipliers last for one wave and cap at ×2.
+Drag horizontally to move. Your squad fires automatically. New enemies and gates swap sides two or three times per sector without warning. Clear the nearest enemies in your lane to shoot the gate behind them. Stay in the gate’s lane as it reaches the squad to collect it. Gold gates lend the entire squad a pulse rifle or rocket launcher for the rest of the sector. Charge the gate to increase special-shot frequency. Additions last for the run. Violet multipliers last for one sector and cap at ×2.
+
+## Running the skyway
+
+Swipe up or press Space to jump. A sector builds to 65%, peaks through 92%, then opens a clear runway to the Sector Firewall. Dodge white-core hazards or jump over them to collect turquoise Data Shards. Pass close without contact for a Slipstream Graze. Losing soldiers resets the combo.
+
+Tap **Overclock** or press E when charged during peak. The three-second phase shield lets you smash laser glass and holo-crates for shards. Drag into either firewall portal to stack its mod for the run.
+
+Pause to check three rotating contracts, cycle unlocked trail, visor and badge sets, or toggle the debug HUD with **Debug** or D. Shards and cosmetics are stored on this device. Data Shards count toward contracts. The armory uses gold coins.
 
 ## Development
 
@@ -20,7 +28,7 @@ See [PLAN.md](PLAN.md) for the gameplay rules and balance checks.
 
 ## Controls and feedback
 
-Touch the bridge to enable synthesized sound, then drag to switch lanes. Pause to see your best wave or toggle sound and vibration. The browser stores these settings and your record locally. Vibration depends on device support. Reduced-motion mode disables camera shake and gate pops.
+Touch the bridge to enable synthesized sound, then drag to switch lanes. Pause to see your best sector or toggle sound and vibration. The browser stores these settings and your record locally. Vibration depends on device support. Reduced-motion mode disables camera shake and gate pops.
 
 ## Publishing
 
@@ -30,7 +38,7 @@ For automatic deployment from main, a repository administrator must select GitHu
 
 ## Updating an open tab
 
-Pause and tap **Update game**. A newer build starts a fresh run in the same tab. The best wave and preferences stay on the device. If the current build is already installed or the network check fails, resume the paused run. Returning to play cancels a pending check.
+Pause and tap **Update game**. A newer build starts a fresh run in the same tab. The best sector and preferences stay on the device. If the current build is already installed or the network check fails, resume the paused run. Returning to play cancels a pending check.
 
 ## Armory
 

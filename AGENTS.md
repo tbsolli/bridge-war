@@ -27,3 +27,5 @@ Combat overlays and pooled coin animations live in src/feel.ts. The chord sequen
 Tank armor, blast rings, fireballs, pulse arcs and chain tones are original procedural assets. Damage is resolved in src/game.ts independently of visual sequencing. Chain reactions and cosmetic KO streaks are separate systems.
 
 The pulse and launcher attachments are original procedural geometry in src/view.ts. Game.enemyX and Game.gateX describe new spawns. Use stored x coordinates for existing objects and Game.aimGate and Game.frontEnemy for targeting.
+
+The distance-based sector director, movement limits and chunk validation live in src/StageCrescendoDirector.ts. Keep portal pairs, mod math, contracts and the save codec pure in src/cyber.ts. src/main.ts owns the local skyway storage adapter. The city shader, service towers, cores, shards, trails, portal geometry, synthesized bass pattern and graze tones are original procedural assets. Press D or use Pause → Debug to inspect live director values.
