@@ -1,12 +1,12 @@
 # Bridge Watch
 
-Survive consecutive 120-unit sectors on a cyberpunk skyway. The squad auto-fires into its current lane. Choose between clearing red patrols, charging upgrade gates and jumping into Data Shard arcs. Legacy wave references below describe a sector. Earlier milestone reports record the version tested at the time.
+Survive consecutive 120-unit sectors on a cyberpunk skyway. The squad auto-fires into its current lane. Choose between clearing red patrols, charging upgrade gates and collecting Data Shards on the deck. Legacy wave references below describe a sector. Earlier milestone reports record the version tested at the time.
 
 ## Screen and controls
 
 - Frame a two-lane skyway over a moving city from a slightly angled top-down camera. Keep both rails visible, with the far end at the top and the blue squad near the bottom. Reserve space below the squad for the thumb.
 - Use bridge coordinates before perspective projection. Across the deck, x runs from 0 to 1. Start centered on the enemy lane. The left lane owns x below 0.5 and the right owns the rest. Highlight the active lane and show the firing line.
-- Capture the first touch anywhere on the playfield. Move by horizontal drag distance divided by projected deck width at the squad line. Clamp the center to 0.1–0.9. An upward swipe of 9% of viewport width requests one jump per touch. Ignore extra fingers. Release or cancel holds position. Auto-fire continues without touch.
+- Capture the first touch anywhere on the playfield. Move by horizontal drag distance divided by projected deck width at the squad line. Clamp the center to 0.1–0.9. Ignore vertical motion and extra fingers. Release or cancel holds position. Auto-fire continues without touch.
 - Show sector, distance percentage and true squad size above the playfield. Give red enemies distinct silhouettes, giant brutes a floating HP bar with live integer HP (initially **321**), and blue gates a reward label and charge meter. Keep labels upright and legible over effects.
 
 ## Lane rotation and weapon gates
@@ -17,31 +17,30 @@ A gold gate equips the entire squad until wave end. A service rifle squad sees p
 
 ## Distance and tension
 
-StageCrescendoDirector is pure. Index sectors from 1, sample normalized progress from local distance divided by 120, and advance by speed / 60 each active tick. The simulation clock only paces actions and effects. Pause on backgrounding. Cross each spawn marker exactly once. Base speed starts at 3.5 and density at 1. Both compound by 10% up to 4.66 and 1.34. The first 15% stays below the last peak. Unlock raised, wide, deep, then reversed chain patterns cumulatively. Cycle Rain-slick Slate, Amber Foundry, Ultraviolet Transit and Dawn Rooftop.
+StageCrescendoDirector is pure. Index sectors from 1, sample normalized progress from local distance divided by 120, and advance by speed / 60 each active tick. The simulation clock only paces actions and effects. Pause on backgrounding. Cross each spawn marker exactly once. Base speed starts at 3.5 and density at 1. Both compound by 10% up to 4.66 and 1.34. The first 15% stays below the last peak. Cycle Rain-slick Slate, Amber Foundry, Ultraviolet Transit and Dawn Rooftop.
 
 | Distance | Phase | Pattern |
 | --- | --- | --- |
-| 0–78 | Build | Speed climbs to 118%. Single-lane obstacles start at 17. Five advanced ranks plus pairs at 0, 7, 14 and then from 18 to below 71 every 4.6 / density units. Every fourth pair starting with pair five carries explosive tanks. |
-| 78–110.4 | Peak | Climb to 130%. Brute at 78. Alternate chained obstacles from 81 with at least eight units of spacing. Overclock available. |
+| 0–78 | Build | Speed climbs to 118%. Ground shards start at 17. Five advanced ranks plus pairs at 0, 7, 14 and then from 18 to below 71 every 4.6 / density units. Every fourth pair starting with pair five carries explosive tanks. |
+| 78–110.4 | Peak | Climb to 130%. Brute at 78. Alternate shard lines from 81. Overclock available. |
 | 110.4–120 | Breather | Clear runway. Smoothly ease to 96%. Three bonus pickups worth five coins each. Choose the illuminated portal by lane. |
 
 Upgrade gates travel 20 units. Spawn small, large, rate and multiplier at distances 0, 22, 44 and 66. The first starts 40% down the route. The weapon starts one third down at 14. Carry permanent units, fire rate, run mods and unused charge through the Sector Firewall. Expire temporary soldiers and borrowed weapons. Defeat at zero resets the run after 60 ticks.
 
-## Runner safety
+## Horizontal movement and rewards
 
-Slide at 2.94 deck widths per second with a 0.1 s lane cooldown. The hitbox half-width is 0.085 deck widths and half-depth is 0.24 world units. The parabolic jump lasts 0.75 s, peaks at 1.85 and requires 0.25 s recovery before mods. Validate the full contact window at the slowest approach and the separation, lead and recovery at the fastest approach with two ticks of padding. Recheck the player's position, cooldown, remaining jump lock and current recovery at spawn twelve units ahead. Reject invalid chunks. Drones stay inside the validated envelope. A collision costs two soldiers or three at peak. Enemy breaches remain a separate shooting challenge.
+Slide at 2.94 deck widths per second with a six-tick lane cooldown. Only enemy breaches cost soldiers. The deck has no jump action or damaging obstacles.
 
-## Neon Skyway rewards
-
-- Take the upper arc for three optional airborne shards per hazard. Slipstream Graze awards a combo once a laser, security drone or hover-barrier clears the outer hitbox without a collision. Freeze two ticks. Loss resets the combo. The separate KO streak stays cosmetic.
-- Charge 14 points per base shard, including three from a graze. At 100 tap Overclock during peak to phase through attacks for up to three seconds. Intersect laser glass or paired holo-crates during the burst for five base shards. End the shield on the clear runway.
-- Each portal offers one deterministic stack. Mag-Coil extends pull, Ghost-Frame increases graze range and shard bonuses, Capacitor accelerates charge and Shock-Boot reduces recovery to at least 0.1 s. Reset stacks on defeat.
+- Optional three-shard lines alternate sides at distances 17, 33, 49, 63, 81, 91, 100 and 108. The center shard is flanked by two others 0.8 units away. Collect by horizontal proximity. Claiming gates increases the shard combo. Losing soldiers resets it.
+- Charge 14 points per base shard. At 100 tap Overclock during peak for up to three seconds of breach protection and double shard pickups. End the shield on the clear runway.
+- Each portal offers one deterministic stack. Mag-Coil extends pull, Ghost-Frame increases shard bonuses, Capacitor accelerates charge and Shock-Boot reduces the lane cooldown by one tick per stack down to one tick. Reset stacks on defeat.
+- Contracts rotate between collecting shards, gate claims, maintaining a combo through peak, max-tier gates, tank detonations and Overclock activation. Retain the original save IDs for unlocked cosmetics.
 - Three rotating sector contracts award local trail, visor and badge sets. Keep earned cosmetics, equipment and Data Shards in bridge.skyway.v1. Reset partial contract progress at sector boundaries. Keep store purchases separate.
-- Use distance to scroll the city and tension to adjust lighting, music tempo and low-pass cutoff. Keep opaque hazard cores above background lighting. No bloom.
+- Use distance to scroll the city and tension to adjust lighting, music tempo and low-pass cutoff. No bloom.
 
 ## Fire and collisions
 
-1. Simulate at 60 fixed ticks per second. Apply input, spawn scheduled objects, advance positions, resolve due volleys, resolve gate crossings, then resolve enemy crossings, shard pickups, barriers, bonus coins and net losses. Check defeat before advancing the wave. Use stable spawn order for distance ties.
+1. Simulate at 60 fixed ticks per second. Apply input, spawn scheduled objects, advance positions, resolve due volleys, resolve gate crossings, then resolve enemy crossings, shard pickups, bonus coins and net losses. Check defeat before advancing the wave. Use stable spawn order for distance ties.
 2. Fire immediately on run start, then accumulate fractional volleys at the current rate. Each volley sends one instant forward shot per true soldier into the active lane. Treat each lane as one collision strip. Tracers are cosmetic. Switching lanes preserves firing progress.
 3. If an enemy leads the selected lane, spend direct damage in that lane nearest first, one HP per shot. Each shot stops on impact. Assign remaining shots to the next living target, discarding unused damage. Remove kills immediately. Enemies march independently without blocking each other.
 4. If a gate leads the selected lane or ties the front enemy, all shots charge that gate. Empty volleys and gate shots do not advance weapon cadence. A full gate absorbs excess shots. A volley never hits both lanes.
@@ -158,3 +157,7 @@ The build and 28 simulation tests passed. The 24-wave schedule check covers at l
 Production build and 38 simulation tests passed. Fixed-step replays matched at one and two ticks per frame, with a switching starter reaching sector 8 and either fixed lane failing in sector 1. Both upgraded weapon runs reached sector 11 with timed shields. Jump clearance passed through twelve sectors in both orientations, including capped speeds. Baselines and modifier order passed through sector 60. Tests cover invalid chunks, cooldown and landing margins, actual four-crate bursts in every applicable sector of the first twelve, portal stacking, clean peaks, loadout persistence and reset.
 
 Chromium touch emulation at 396 × 880 and 360 × 600 checked restart, pause, cancellation, jump pickup, boss HP, peak Overclock activation, the firewall, Capacitor in sector 2, debug toggling, armory and update. The stress scene used nine draw calls for 340 units. The speed caps have simulation coverage only. Physical phone playability, sound mix, vibration, thermal performance and sustained FPS still require device testing.
+
+## Horizontal-only skyway verification
+
+The production build and 36 simulation tests passed. Shard-only replays on both sides and at the divider ran without casualties. The switching replay reached sector 8, and both upgraded weapon runs cleared ten sectors. Chromium touch emulation at 396 × 880 and 360 × 600 verified horizontal movement, deck pickups, weapon gates, Overclock, firewall selection, pause, touch cancellation, restart and update. The stress scene drew 340 units in nine calls. Physical devices remain unverified.

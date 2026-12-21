@@ -644,7 +644,7 @@ footer,
 }
 #district,
 #data,
-#graze,
+#unlock,
 #overclock,
 #firewall {
   position: absolute;
@@ -693,7 +693,7 @@ footer,
   bottom: 9%;
   font-size: 2.65cqw;
 }
-#graze {
+#unlock {
   left: 50%;
   top: 69%;
   transform: translateX(-50%);

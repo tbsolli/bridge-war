@@ -2,7 +2,6 @@ import {
   StageCrescendoDirector,
   LENGTH,
   bossAt,
-  runner,
   gateTravel,
 } from "../src/StageCrescendoDirector.ts";
 import { test } from "node:test";
@@ -20,9 +19,6 @@ function run(g, ticks) {
 }
 function defend(g) {
   const gate = g.gates[0];
-  const rail = g.obstacles[0];
-  if (rail && (rail.at - g.distance) / g.stage.speed < runner.airtime / 2)
-    g.jump();
   if (gate && ((1 - gate.progress) * gateTravel) / g.stage.speed < 1.5)
     return gate.x;
   const front = g.enemies[0];
@@ -467,7 +463,7 @@ test("mirrored combat and gate claims produce equal results for mirrored drags",
   for (let i = 0; i < 3600; i++) {
     a.target = defend(a);
     b.target = 1 - a.target;
-    if (a.jumpQueued) b.jump();
+
     a.step();
     b.step();
     assert.equal(a.count, b.count);
@@ -582,14 +578,7 @@ test("mixed lanes target the nearest object, but collect by position", () => {
   assert.equal(g.gates[0], large);
 });
 
-import {
-  caps,
-  modifiers,
-  jumpHeight,
-  finishRunway,
-  railLead,
-  HZ,
-} from "../src/StageCrescendoDirector.ts";
+import { caps, finishRunway } from "../src/StageCrescendoDirector.ts";
 import {
   stack,
   bonuses,
@@ -602,12 +591,12 @@ import {
   district,
   loadout,
 } from "../src/cyber.ts";
-test("distance phases, increasing baselines, opening relief and deterministic unlock order", () => {
+test("distance phases, increasing baselines, opening relief", () => {
   let prev;
   for (let i = 1; i <= 60; i++) {
     const d = new StageCrescendoDirector(i),
       base = d.sample(0);
-    assert.deepEqual(d.activeModifiers, modifiers.slice(0, i - 1));
+
     if (prev) {
       for (const [key, cap] of [
         ["speed", caps.speed],
@@ -641,82 +630,30 @@ test("distance phases, increasing baselines, opening relief and deterministic un
     prev = d;
   }
 });
-test("real fixed-step jump clears every contact and leaves recovery at all speeds", () => {
+test("shard lines are deterministic, stay on deck and cannot cost soldiers", () => {
   for (let i = 1; i <= 12; i++) {
     const director = new StageCrescendoDirector(i);
-    for (const mirror of [true, false]) {
-      const plan = director.rails(mirror);
-      assert.deepEqual(plan, director.rails(mirror));
-      assert.ok(plan.filter((r) => r.peak).length >= 3);
-      let lastJump = -100,
-        dist = 0,
-        t = 0,
-        index = 0;
-      while (dist < LENGTH) {
-        const speed = director.sample(dist).speed;
-        const r = plan[index];
-        if (r) {
-          if (
-            (r.at - dist) / speed <= runner.airtime / 2 &&
-            lastJump + runner.airtime * HZ < t
-          ) {
-            assert.ok((t - lastJump) / HZ >= runner.airtime + runner.recovery);
-            lastJump = t;
-          }
-          if (Math.abs(r.at - dist) <= r.halfDepth + runner.halfDepth) {
-            assert.ok(jumpHeight((t - lastJump) / HZ) > r.height);
-          }
-          if (dist > r.at + r.halfDepth + runner.halfDepth) index++;
-        }
-        t++;
-        dist += speed / HZ;
-      }
-      assert.equal(index, plan.length);
-      for (const [n, r] of plan.entries()) {
-        assert.ok(
-          director.validChunk(r, plan[n - 1], r.at - railLead, {
-            x: 0.1,
-            switchRemaining: 0.1,
-            jumpReadyIn: 1,
-          }),
-        );
-        if (r.peak && plan[n - 1].peak)
-          assert.ok(
-            r.at - plan[n - 1].at >
-              runner.airtime * 1.3 * director.baselineSpeed,
-          );
-      }
-    }
-  }
-});
-test("validator rejects blocked lanes, short arcs, exhausted recovery and stacked peaks", () => {
-  const d = new StageCrescendoDirector(8),
-    r = d.rails().find((r) => r.peak);
-  const player = { x: r.x, switchRemaining: 0, jumpReadyIn: 0 };
-  for (const change of [
-    { horizontalSpeed: 0.01 },
-    { peakHeight: 0.25 },
-    { airtime: 0.15 },
-    { halfWidth: 0.33 },
-    { halfDepth: 2 },
-  ]) {
-    assert.equal(
-      d.validChunk(r, undefined, r.at - 12, player, { ...runner, ...change }),
-      false,
+    const lines = director.shardLines();
+    assert.deepEqual(lines, director.shardLines());
+    assert.deepEqual(
+      director.shardLines(true),
+      lines.map((l) => ({ ...l, x: 1 - l.x })),
     );
+    assert.ok(lines.every((l) => l.at + 0.8 < finishRunway));
   }
-  assert.equal(
-    d.validChunk(r, undefined, r.at - 12, { ...player, switchRemaining: 2 }),
-    false,
-  );
-  assert.equal(
-    d.validChunk(r, { ...r, at: r.at - 4 }, r.at - 12, player),
-    false,
-  );
-  assert.equal(
-    d.validChunk(r, undefined, r.at - 6, { ...player, jumpReadyIn: 0.9 }),
-    false,
-  );
+  for (const x of [0.1, 0.5, 0.9]) {
+    const g = new Game();
+    g.x = g.target = x;
+    g.spawn = () => {};
+    // Isolate ground pickups from unrelated gate rewards and breaches.
+    while (g.wave === 1 && !g.failed) {
+      g.step();
+      g.gates.length = 0;
+    }
+    assert.equal(g.count, 8n);
+    assert.equal(g.shards.length, 0);
+    assert.equal(g.journal.save.shards, x === 0.5 ? 0 : 12);
+  }
 });
 test("sector progress follows distance and gives a clear runway with pickups and one gate", () => {
   const g = new Game();
@@ -727,7 +664,7 @@ test("sector progress follows distance and gives a clear runway with pickups and
   g.effect = (type) => seen.push(type);
   while (g.wave === 1) {
     g.step();
-    assert.equal(g.enemies.length + g.obstacles.length + g.gates.length, 0);
+    assert.equal(g.enemies.length + g.shards.length + g.gates.length, 0);
   }
   assert.equal(g.wave, 2);
   assert.equal(g.profile.coins, 10);
@@ -745,11 +682,11 @@ test("portal pairs, district cycling and bounded mod stacking", () => {
   const twice = stack(stack(base, 1), 1);
   assert.deepEqual(base, [0, 0, 0, 0]);
   assert.equal(bonuses(twice).multiplier, 1.5);
-  assert.ok(bonuses(twice).graze > bonuses(base).graze);
+
   assert.equal(bonuses([1, 0, 2, 1]).charge, 1.5);
-  assert.equal(bonuses([1, 0, 2, 1]).recovery, 0.2);
+  assert.equal(bonuses([1, 0, 2, 1]).cooldownReduction, 1);
   assert.ok(bonuses([1, 0, 2, 1]).pull > bonuses(base).pull);
-  assert.equal(bonuses([20, 20, 20, 20]).recovery, 0.1);
+  assert.equal(bonuses([20, 20, 20, 20]).cooldownReduction, 5);
 });
 test("three contracts rotate, unlock once, survive sector and local save transitions", () => {
   let j = startSector(1, readSave(null));
@@ -777,87 +714,39 @@ test("three contracts rotate, unlock once, survive sector and local save transit
   assert.deepEqual(g.journal.save, j.save);
   assert.deepEqual(g.stacks, [0, 0, 0, 0]);
 });
-test("outer hitbox scores one Slipstream Graze only after a clean pass", () => {
-  for (const kind of ["drone", "hover", "laser"]) {
-    const g = new Game();
-    g.distance = 10;
-    g.x = g.target = 0.57;
-    g.obstacles = [{ ...g.plan[0], x: 0.25, at: 10.5, kind }];
-    run(g, 25);
-    assert.equal(g.combo, 1);
-    assert.equal(g.count, 8n);
-    assert.ok(g.charge > 0);
-    g.x = g.target = 0.25;
-    g.obstacles = [{ ...g.plan[0], x: 0.25, at: g.distance + 0.2, kind }];
+test("gate pickups build combo and unlock the existing ION kit without jumping", () => {
+  const g = new Game();
+  g.distance = 1;
+  g.x = g.target = 0.75;
+  for (let i = 0; i < 3; i++) {
+    const gate = new Gate(0, g.count);
+    gate.age = 359;
+    g.gates.push(gate);
     g.step();
-    assert.equal(g.combo, 0);
-    assert.equal(g.count, 6n);
   }
+  assert.equal(g.combo, 3);
+  assert.equal(loadout(readSave(writeSave(g.journal.save))).badge, "ION");
+  g.spawn(false, 1);
+  g.step();
+  assert.equal(g.combo, 0);
 });
-test("Overclock can only fire in peak and shatters glass and paired holo-crates", () => {
+test("Overclock protects against breaches and doubles ground shards only at peak", () => {
   const g = new Game();
   g.charge = 100;
   g.overclock();
   g.step();
   assert.equal(g.shield, 0);
   g.distance = 83;
-  g.x = g.target = 0.25;
   g.overclock();
-  for (const kind of ["laser", "hover"]) {
-    g.obstacles = [
-      { ...g.plan[0], x: 0.25, at: g.distance + 0.1, peak: true, kind },
-    ];
-    g.step();
-  }
-  assert.equal(g.charge, 0);
+  g.shards.push({ at: 83, x: g.x });
+  g.spawn(false, 1);
+  g.step();
   assert.equal(g.count, 8n);
-  assert.equal(g.journal.save.shards, 10);
+  assert.equal(g.journal.save.shards, 2);
+  assert.equal(g.charge, 0);
   g.distance = finishRunway - 0.01;
   g.step();
   assert.equal(g.shield, 0);
-});
-
-test("every sector offering the crate contract has a playable four-crate burst", () => {
-  for (let sector = 1; sector <= 12; sector++) {
-    if (!goals(sector).some((c) => c.id === "crate")) continue;
-    const g = new Game();
-    // Enter through real portals so the combat rules, journal and plan agree.
-    while (g.wave < sector) {
-      g.distance = LENGTH - 0.01;
-      g.step();
-    }
-    const chain = g.plan.filter((r) => r.peak);
-    const first = chain.find(
-      (r, i) =>
-        r.kind !== "laser" && chain[i + 1] && chain[i + 1].kind !== "laser",
-    );
-    assert.ok(first);
-    g.count = 1000n;
-    g.distance = first.at - railLead;
-    g.collect(8);
-    let bursts = 0,
-      shattered = 0;
-    g.effect = (type, x, p, n) => {
-      if (type === "shield") bursts++;
-      if (type === "shatter") shattered += n;
-    };
-    while (g.distance < finishRunway && !g.failed) {
-      const next = g.obstacles[0];
-      if (next) g.target = next.at < first.at ? 1 - next.x : next.x;
-      if (!bursts && g.distance >= first.at - 1.5) g.overclock();
-      g.step();
-    }
-    assert.equal(bursts, 1);
-    assert.ok(shattered >= 4);
-    assert.ok(g.journal.save.unlocked.includes("crate"));
-    g.distance = LENGTH - 0.01;
-    g.step();
-    assert.deepEqual(g.journal.progress, [0, 0, 0]);
-    const restored = readSave(writeSave(g.journal.save));
-    assert.ok(restored.unlocked.includes("crate"));
-    assert.equal(restored.equipped, g.journal.save.equipped);
-    assert.equal(loadout({ ...restored, equipped: "crate" }).badge, "RAM");
-  }
 });
 test("peak contract requires a live combo from entry to exit", () => {
   for (const lose of [false, true]) {

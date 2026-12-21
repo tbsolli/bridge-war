@@ -1,5 +1,5 @@
 import { district, loadout } from "./cyber.ts";
-import { LENGTH, silhouette } from "./StageCrescendoDirector.ts";
+import { LENGTH } from "./StageCrescendoDirector.ts";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Game, visible } from "./game.ts";
@@ -350,14 +350,8 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     angle: number;
     gold: boolean;
   }[] = [];
-  let grazed = -5;
+
   function effect(type: string, x: number, p: number, n: number) {
-    if (type === "graze") grazed = time;
-    if (type === "shatter") {
-      bursts.push({ start: time, x: X(x), z: 7, radius: 1.7 });
-      for (let i = 0; i < 22 && sparks.length < 240; i++)
-        sparks.push({ start: time, x: X(x), z: 7, angle: i * 2.4, gold: true });
-    }
     if (type === "blast" && bursts.length < 16) {
       bursts.push({
         start: time + Math.min(0.18, sequence++ * 0.08),
@@ -450,99 +444,11 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     for (const shard of game.shards) {
       const x = X(shard.x),
         z = 7 + game.distance - shard.at;
-      trim.add(x, shard.y + 0.48, z, 0.26, 0.48, 0.24, 0x27ffd4);
-      trim.add(x, shard.y + 0.48, z, 0.42, 0.24, 0.28, 0x8affec);
-      trim.add(x, shard.y + 0.48, z, 0.13, 0.28, 0.31, 0xf1ffff);
+      trim.add(x, 0.48, z, 0.26, 0.48, 0.24, 0x27ffd4);
+      trim.add(x, 0.48, z, 0.42, 0.24, 0.28, 0x8affec);
+      trim.add(x, 0.48, z, 0.13, 0.28, 0.31, 0xf1ffff);
     }
-    for (const r of game.obstacles) {
-      const body = silhouette(r, game.distance);
-      const z = 7 + game.distance - r.at,
-        x = X(body.x),
-        w = body.halfWidth * 20,
-        h = r.height;
-      const color =
-        r.kind === "laser"
-          ? 0xff2762
-          : r.kind === "drone"
-            ? 0xff8b00
-            : 0xfb46d9;
-      const depth = r.halfDepth * 2;
-      trim.add(x, h * 0.5, z, w, h, depth, 0x080a18);
-      trim.add(x, h, z, w, 0.08, depth, color);
-      trim.add(x, h + 0.03, z, w * 0.9, 0.05, depth * 0.4, 0xffffff);
-      for (const side of [-1, 1]) {
-        trim.add(
-          x + side * (w / 2 - 0.08),
-          h * 0.5,
-          z,
-          0.16,
-          h,
-          depth + 0.04,
-          color,
-        );
-        if (r.kind === "drone") {
-          trim.add(
-            x + side * w * 0.32,
-            h + 0.08,
-            z,
-            0.81,
-            0.11,
-            0.76,
-            0x212344,
-          );
-          trim.add(
-            x + side * w * 0.32,
-            h + 0.15,
-            z,
-            0.69,
-            0.04,
-            0.15,
-            0xffbf53,
-          );
-        }
-        if (r.peak && r.kind !== "laser") {
-          trim.add(
-            x + side * w * 0.235,
-            h * 0.55,
-            z + depth / 2,
-            w * 0.36,
-            h * 0.73,
-            0.06,
-            0x712398,
-          );
-          trim.add(
-            x + side * w * 0.235,
-            h * 0.55,
-            z + depth / 2 + 0.05,
-            w * 0.25,
-            0.09,
-            0.06,
-            0xffffff,
-          );
-        }
-        if (r.kind !== "drone")
-          trim.add(x + side * 0.38, h + 0.04, z, 0.04, 0.04, 2.3, 0x22faff);
-      }
-      trim.add(
-        x,
-        h * 0.56,
-        z + depth / 2,
-        r.kind === "drone" ? 0.7 : w * 0.92,
-        0.18,
-        0.08,
-        color,
-      );
-      trim.add(
-        x,
-        h * 0.56,
-        z + depth / 2 + 0.055,
-        r.kind === "drone" ? 0.38 : w * 0.9,
-        0.067,
-        0.04,
-        0xffffff,
-      );
-    }
-    if (game.shield || (!reduced.matches && time - grazed < 0.28)) {
+    if (game.shield) {
       for (let i = 0; i < 22; i++) {
         const t = i * 0.29;
         trim.add(
@@ -624,7 +530,6 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       i: number,
       explosive = false,
     ) {
-      const lift = blue ? game.height : 0;
       const boss = s > 2;
       const phase = time * (boss ? 7 : 15) + i * 1.7;
       const stride = Math.sin(phase);
@@ -632,7 +537,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       for (const side of [-1, 1]) {
         boots.add(
           x + side * 0.135 * s,
-          lift + (0.19 + Math.max(0, side * Math.cos(phase)) * 0.1) * s,
+          (0.19 + Math.max(0, side * Math.cos(phase)) * 0.1) * s,
           z + stride * side * 0.165 * s,
           0.21 * s,
           0.33 * s,
@@ -640,12 +545,12 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
           blue ? 0x082768 : 0x72142b,
         );
       }
-      if (blue && kit) trim.add(x, lift + 1.045, z, 0.4, 0.06, 0.16, kit.visor);
+      if (blue && kit) trim.add(x, 1.045, z, 0.4, 0.06, 0.16, kit.visor);
       if (blue && time - fired < 0.068) {
         const f = 1 - (time - fired) / 0.068;
         flashes.add(
           x + 0.21,
-          lift + 0.59,
+          0.59,
           z - 0.82,
           0.36 * f,
           0.36 * f,
@@ -654,7 +559,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         );
         flashes.add(
           x + 0.21,
-          lift + 0.61,
+          0.61,
           z - 0.82,
           0.24 * f,
           0.24 * f,
@@ -673,7 +578,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
             : 0;
       group.add(
         x,
-        lift + 0.075 + bounce * s,
+        0.075 + bounce * s,
         z + recoil,
         s,
         s,

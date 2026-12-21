@@ -22,17 +22,17 @@ export const mods = [
   },
   {
     name: "Ghost-Frame",
-    detail: "Graze + bonus",
-    step: 0.025,
-    cap: 0.18,
-    base: 0.08,
+    detail: "Shard bonus",
+    step: 0.25,
+    cap: 3,
+    base: 1,
   },
   { name: "Capacitor", detail: "Faster charge", step: 0.25, cap: 3, base: 1 },
   {
     name: "Shock-Boot",
-    detail: "Quick landing",
-    step: 0.05,
-    cap: 0.25,
+    detail: "Faster switches",
+    step: 1,
+    cap: 5,
     base: 0,
   },
 ] as const;
@@ -57,12 +57,12 @@ export function bonuses(s: Stacks) {
     Math.min(mods[i].cap, mods[i].base + mods[i].step * s[i]);
   return {
     pull: value(0),
-    graze: value(1),
-    multiplier: 1 + 0.25 * Math.min(8, s[1]),
+    multiplier: value(1),
     charge: value(2),
-    recovery: Math.max(0.1, 0.25 - value(3)),
+    cooldownReduction: value(3),
   };
 }
+// Keep original cosmetic IDs so previously earned kits stay unlocked.
 export const contracts = [
   {
     id: "shards",
@@ -74,7 +74,7 @@ export const contracts = [
   },
   {
     id: "graze",
-    label: "Slipstream Graze ×3",
+    label: "Claim 3 gates",
     goal: 3,
     trail: "Amber ion wake",
     visor: 0xffac24,
@@ -90,7 +90,7 @@ export const contracts = [
   },
   {
     id: "drone",
-    label: "Graze 2 security drones",
+    label: "Claim 2 max-tier gates",
     goal: 2,
     trail: "Amber ion wake",
     visor: 0xffac24,
@@ -98,7 +98,7 @@ export const contracts = [
   },
   {
     id: "crate",
-    label: "Shatter 4 holo-crates",
+    label: "Detonate 4 tanks",
     goal: 4,
     trail: "Glitch ribbon",
     visor: 0x9e87ff,
@@ -106,7 +106,7 @@ export const contracts = [
   },
   {
     id: "glass",
-    label: "Shatter 1 glass barrier",
+    label: "Activate Overclock",
     goal: 1,
     trail: "Monochrome scanline",
     visor: 0xff66ca,

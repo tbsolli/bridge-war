@@ -128,20 +128,9 @@ try {
   await drag("touchCancel", true);
   await travel(12.1);
   await drag("touchCancel");
-  await travel(15.65);
-  for (const [type, y] of [
-    ["touchStart", 480],
-    ["touchMove", 400],
-    ["touchEnd", 0],
-  ]) {
-    await session.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: y ? [{ x: 190, y }] : [],
-    });
-    await advance(32);
-  }
+  assert.doesNotMatch(await page.locator("footer").textContent(), /jump/i);
   await travel(17);
-  await page.screenshot({ path: "/tmp/jump.png" });
+  await page.screenshot({ path: "/tmp/shards.png" });
   assert.match(await page.locator("#data").textContent(), /◆ [1-3]/);
   await travel(21.85);
   assert.match(await page.locator(".gate.weapon b").textContent(), /PULSE/);
@@ -151,21 +140,17 @@ try {
   assert.match(await page.locator("#equipped").textContent(), /PULSE/);
   await travel(31.85);
   await drag("touchCancel", true);
-  await page.keyboard.press("Space");
+
   await travel(36.3);
   await drag("touchCancel");
   await travel(42.1);
   await drag("touchCancel", true);
-  for (const d of [47.7, 62.9]) {
-    await travel(d);
-    await page.keyboard.press("Space");
-  }
   await travel(64.1);
   await drag("touchCancel");
   await travel(75);
   assert.equal(await page.locator("#boss b").textContent(), "321");
   await travel(79.5);
-  await page.keyboard.press("Space");
+
   await travel(79.9);
   await drag("touchCancel", true);
   await travel(85.6);
@@ -183,10 +168,6 @@ try {
   await travel(86.2);
   await drag("touchCancel");
   assert.match(await page.locator("#bonus").textContent(), /THIS SECTOR/);
-  for (const d of [89, 98.35, 107.3]) {
-    await travel(d);
-    await page.keyboard.press("Space");
-  }
   await travel(112);
   assert.match(await debug.textContent(), /breather/);
   assert.match(
@@ -200,7 +181,7 @@ try {
   await page.screenshot({ path: "/tmp/breather.png" });
   await advance(2250);
   assert.match(await debug.textContent(), /stageIndex 2 · build/);
-  assert.match(await debug.textContent(), /raised rails/);
+  assert.match(await debug.textContent(), /Capacitor/);
   assert.equal(
     await page.locator("#pulse").textContent(),
     "SECTOR 2 · Capacitor",

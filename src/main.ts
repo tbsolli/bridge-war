@@ -73,7 +73,6 @@ const boss = el("#boss"),
   hint = el("footer");
 let pointer: number | undefined,
   lastX = 0,
-  startY = 0,
   paused = false,
   last = performance.now(),
   debt = 0;
@@ -119,16 +118,12 @@ main.onpointerdown = (e) => {
     return;
   fx.enable();
   main.setPointerCapture((pointer = e.pointerId));
-  startY = e.clientY;
+
   lastX = e.clientX;
   hint.style.opacity = "0";
 };
 main.onpointermove = (e) => {
   if (e.pointerId !== pointer) return;
-  if (startY - e.clientY > main.clientWidth * 0.09) {
-    game.jump();
-    startY = -Infinity;
-  }
   game.target = clamp(
     game.target + (e.clientX - lastX) / (main.clientWidth * deckWidth),
   );
@@ -152,22 +147,12 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   if (e.code === "KeyE" && !paused) game.overclock();
   if (e.code === "KeyD") toggleDebug();
-  if (e.code === "Space" && !paused) {
-    e.preventDefault();
-    fx.enable();
-    game.jump();
-  }
 });
 const feel = combatFeedback(game, scene.project, reduced, fx.chord);
 game.effect = (type, x, p, n, detail) => {
-  if (type === "graze" || type === "shatter" || type === "unlock") {
-    const tag = el("#graze");
-    tag.textContent =
-      type === "graze"
-        ? "SLIPSTREAM GRAZE ×" + n
-        : type === "shatter"
-          ? "SHATTER  ◆ +SHARDS"
-          : "UNLOCK · " + loadout(game.journal.save)?.trail;
+  if (type === "unlock") {
+    const tag = el("#unlock");
+    tag.textContent = "UNLOCK · " + loadout(game.journal.save)?.trail;
     tag.animate(
       [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
       900,
@@ -313,7 +298,7 @@ function hud() {
       `stageIndex ${stage.stageIndex} · ${stage.phase}
 stageProgress ${stage.stageProgress.toFixed(3)}
 tension ${stage.tension.toFixed(3)}
-modifiers ${[...stage.activeModifiers, ...mods.map((m, i) => (game.stacks[i] ? m.name + " ×" + game.stacks[i] : "")).filter(Boolean)].join(", ") || "none"}`,
+modifiers ${[...mods.map((m, i) => (game.stacks[i] ? m.name + " ×" + game.stacks[i] : "")).filter(Boolean)].join(", ") || "none"}`,
     );
   equipped.hidden = game.weapon === "rifle" || stage.phase === "breather";
   if (!equipped.hidden)
@@ -345,12 +330,7 @@ modifiers ${[...stage.activeModifiers, ...mods.map((m, i) => (game.stacks[i] ? m
     }
     const pt = scene.project(g.x, g.progress, 1.06);
     node.style.left = pt.x + "%";
-    const blocked = game.obstacles.some(
-      (r) =>
-        Math.abs(r.x - g.x) < 0.3 &&
-        Math.abs((1 - g.progress) * 19 - (r.at - game.distance)) < 2.5,
-    );
-    node.style.top = pt.y - (blocked ? 10 : 0) + "%";
+    node.style.top = pt.y + "%";
     node.style.scale = String(0.91 + g.progress * 0.12);
     const text = g.kind === 2 && game.rate === 10 ? "MAX" : g.label;
     label(node.querySelector("b")!, text);

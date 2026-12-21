@@ -18,17 +18,14 @@ import {
   HZ,
   LENGTH,
   runner,
-  silhouette,
-  jumpHeight,
   gateBeats,
   gateTravel,
   weaponBeat,
   redTravel,
   bossTravel,
   bossAt,
-  railLead,
+  shardLead,
   finishRunway,
-  type Rail,
 } from "./StageCrescendoDirector.ts";
 export { HZ };
 export const visible = (count: bigint) => Number(count > 40n ? 40n : count);
@@ -94,8 +91,6 @@ export class Gate {
 }
 export type Effect = (
   type:
-    | "graze"
-    | "shatter"
     | "shield"
     | "shard"
     | "unlock"
@@ -139,9 +134,8 @@ export class Game {
     return this.stage.tension;
   }
   rows = this.director.rows();
-  plan: Rail[];
-  obstacles: (Rail & { near?: boolean })[] = [];
-  shards: { at: number; x: number; y: number }[] = [];
+  lines: ReturnType<StageCrescendoDirector["shardLines"]>;
+  shards: { at: number; x: number }[] = [];
   journal = startSector(1, readSave(null));
   stacks: Stacks = [0, 0, 0, 0];
   get perks() {
@@ -154,9 +148,9 @@ export class Game {
   cleanPeak = false;
   charge = 0;
   shield = 0;
-  freeze = 0;
+
   burstQueued = false;
-  jumpDuration = 0;
+
   overclock() {
     if (
       !this.failed &&
@@ -182,16 +176,6 @@ export class Game {
   }
   pickups: { x: number; at: number }[] = [];
   switchTicks = 0;
-  jumpTicks = 0;
-  jumpQueued = false;
-  jump() {
-    if (!this.failed && !this.jumpTicks) this.jumpQueued = true;
-  }
-  get height() {
-    return this.jumpTicks
-      ? jumpHeight((this.jumpDuration - this.jumpTicks) / HZ)
-      : 0;
-  }
   mirrored: boolean;
   enemyLane(wave: number) {
     const center = enemySides[(wave - 1) % enemySides.length];
@@ -241,7 +225,7 @@ export class Game {
   ) {
     this.journal = startSector(1, save);
     this.mirrored = mirrored;
-    this.plan = this.director.rails(mirrored);
+    this.lines = this.director.shardLines(mirrored);
     this.x = this.target = this.enemyX;
     this.profile = profile;
     this.count += BigInt(profile.levels.squad);
@@ -290,26 +274,11 @@ export class Game {
         this.spawn(false, 0, pair, this.sideAt(at));
         this.spawn(false, -0.054, pair, this.sideAt(at));
       }
-    for (const [i, r] of this.plan.entries()) {
-      if (
-        due(r.at - railLead) &&
-        this.director.validChunk(
-          r,
-          this.plan[i - 1],
-          this.distance,
-          {
-            x: this.x,
-            switchRemaining: this.switchTicks / HZ,
-            jumpReadyIn: this.jumpTicks / HZ,
-          },
-          { ...runner, recovery: this.perks.recovery },
-        )
-      ) {
-        this.obstacles.push({ ...r });
+    for (const line of this.lines)
+      if (due(line.at - shardLead)) {
         for (let k = -1; k <= 1; k++)
-          this.shards.push({ at: r.at + k * 0.8, x: r.x, y: k ? 1.18 : 1.85 });
+          this.shards.push({ at: line.at + k * 0.8, x: line.x });
       }
-    }
     if (due(finishRunway)) {
       for (let i = 0; i < 3; i++)
         this.pickups.push({
@@ -380,7 +349,10 @@ export class Game {
         this.profile.coins + earned,
       );
       this.effect("hit", target.x, target.progress, target.boss ? 20 : 3);
-      if (target.explosive) pending.push(target);
+      if (target.explosive) {
+        this.award("crate");
+        pending.push(target);
+      }
     };
     // Dead targets are marked immediately so overlapping blasts never score twice.
     const splash = (origin: Enemy, rocket: boolean) => {
@@ -450,32 +422,26 @@ export class Game {
         );
       return;
     }
-    if (this.freeze) {
-      this.freeze--;
-      return;
-    }
     if (this.shield) this.shield--;
     if (this.burstQueued) {
       this.shield = 3 * HZ;
       this.charge = 0;
       this.burstQueued = false;
+      this.award("glass");
       this.effect("shield", this.x, 1, 1);
     }
     const previousX = this.x;
     if (this.switchTicks) this.switchTicks--;
-    if (this.jumpTicks) this.jumpTicks--;
-    if (this.jumpQueued)
-      this.jumpDuration = this.jumpTicks = Math.round(
-        (runner.airtime + this.perks.recovery) * HZ,
-      );
-    this.jumpQueued = false;
     const dx = runner.horizontalSpeed / HZ;
     const candidate =
       this.x + Math.max(-dx, Math.min(dx, this.target - this.x));
     if (sameLane(candidate, this.x) || !this.switchTicks) {
       this.x = candidate;
       if (!sameLane(this.x, previousX))
-        this.switchTicks = Math.ceil(runner.switchCooldown * HZ);
+        this.switchTicks = Math.max(
+          1,
+          Math.round(runner.switchCooldown * HZ) - this.perks.cooldownReduction,
+        );
     }
     const delta = this.stage.speed / HZ;
     this.schedule(this.distance + delta);
@@ -541,6 +507,9 @@ export class Game {
                 : gain === 1n
                   ? " SOLDIER"
                   : " SOLDIERS");
+        this.combo++;
+        this.award("graze");
+        if (gate.tier === 2) this.award("drone");
         this.effect("claim", this.x, 1, n, detail);
       }
     }
@@ -554,48 +523,10 @@ export class Game {
     this.enemies.length = kept;
     while (this.shards.length && this.shards[0].at <= this.distance) {
       const shard = this.shards.shift()!;
-      if (
-        Math.abs(shard.x - this.x) <= this.perks.pull &&
-        Math.abs(shard.y - this.height) < 0.64
-      ) {
-        this.collect(1);
+      if (Math.abs(shard.x - this.x) <= this.perks.pull) {
+        this.collect(this.shield ? 2 : 1);
         this.effect("shard", shard.x, 1, 1);
       }
-    }
-    for (let i = this.obstacles.length - 1; i >= 0; i--) {
-      const r = this.obstacles[i],
-        remaining = r.at - this.distance,
-        reach = r.halfDepth + runner.halfDepth;
-      if (remaining > reach) continue;
-      const body = silhouette(r, this.distance);
-      const gap = Math.abs(this.x - body.x) - body.halfWidth - runner.halfWidth;
-      const above = this.height - r.height;
-      if (remaining >= -reach) {
-        if (gap <= 0 && above < 0) {
-          if (this.shield) {
-            const glass = r.kind === "laser";
-            this.award(glass ? "glass" : "crate", glass ? 1 : 2);
-            this.collect(5);
-            this.effect("shatter", body.x, 1, glass ? 1 : 2);
-          } else loss += r.peak ? 3n : 2n;
-        } else {
-          if (
-            !this.shield &&
-            gap <= this.perks.graze &&
-            above <= this.perks.graze * 4
-          )
-            r.near = true;
-          continue;
-        }
-      } else if (r.near && !this.shield) {
-        this.combo++;
-        this.award("graze");
-        if (r.kind === "drone") this.award("drone");
-        this.collect(3);
-        this.freeze = 2;
-        this.effect("graze", body.x, 1, this.combo);
-      }
-      this.obstacles.splice(i, 1);
     }
     while (this.pickups.length && this.pickups[0].at <= this.distance) {
       const coin = this.pickups.shift()!;
@@ -638,7 +569,7 @@ export class Game {
       this.journal = startSector(this.wave, this.journal.save);
       this.distance = 0;
       this.rows = this.director.rows();
-      this.plan = this.director.rails(this.mirrored);
+      this.lines = this.director.shardLines(this.mirrored);
       this.rules = this.director.combat;
       this.effect("finish", 0.5, 1, this.wave, mods[choice].name);
     }

@@ -67,14 +67,8 @@ export function feedback() {
     o.stop(t + length);
   }
   const play: Effect = (type, _x, _p, n) => {
-    if (type === "graze") {
-      const note = 440 * 2 ** (Math.min(n, 12) / 12);
-      tone(note, note * 1.5, 0.14, 0.062);
-      if (preferences.vibration) navigator.vibrate?.(12);
-    }
     if (type === "shard" || type === "pickup") tone(987, 1318, 0.09, 0.027);
-    if (type === "shield" || type === "shatter")
-      tone(140, 880, 0.3, 0.075, 0, "triangle");
+    if (type === "shield") tone(140, 880, 0.3, 0.075, 0, "triangle");
     if (type === "finish")
       [392, 494, 587, 784, 988].forEach((f, i) =>
         tone(f, f, 0.32, 0.05, i * 0.075),
