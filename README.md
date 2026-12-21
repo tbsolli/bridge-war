@@ -21,3 +21,9 @@ See [PLAN.md](PLAN.md) for the gameplay rules and balance checks.
 ## Controls and feedback
 
 Touch the bridge to enable synthesized sound, then drag to switch lanes. Pause to see your best wave or toggle sound and vibration. The browser stores these settings and your record locally. Vibration depends on device support. Reduced-motion mode disables camera shake and gate pops.
+
+## Publishing
+
+Every push to main runs the simulation tests and production build, then uploads the Pages artifact. The active Pages source is the gh-pages branch. Publish the contents of dist/ at its root after testing.
+
+For automatic deployment from main, a repository administrator must select GitHub Actions in Settings → Pages and allow main under Settings → Environments → github-pages → Deployment branches. Set the repository Actions variable BRIDGE_PAGES_ACTIONS to true after those permissions are in place. Run the workflow manually once to verify the change.
