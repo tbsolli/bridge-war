@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="9229774687613d0b">
+<html lang="en" data-release="af0636662e0a1df8">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -7,9 +7,9 @@
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
     />
     <link rel="icon" href="data:," />
-    <title>Bridge Watch</title>
-    <script type="module" crossorigin src="/bridge-war/assets/index-BoJ1-hDo.js"></script>
-    <link rel="stylesheet" crossorigin href="/bridge-war/assets/index-D3w_Qbsy.css">
+    <title>Bridge Watch · Neon Skyway</title>
+    <script type="module" crossorigin src="/bridge-war/assets/index-B4TxT7cF.js"></script>
+    <link rel="stylesheet" crossorigin href="/bridge-war/assets/index-B5HLFSYK.css">
   </head>
   <body>
     <main>
@@ -30,7 +30,7 @@
         </div>
         <div id="wave">
           <div>
-            WAVE <span id="level">01</span><strong id="clock">0:30</strong>
+            SECTOR <span id="level">01</span><strong id="clock">0%</strong>
           </div>
           <div class="track"><i></i></div>
         </div>
@@ -53,14 +53,27 @@
         <div id="boost" hidden></div>
         <div id="streak" hidden></div>
       </div>
-      <footer><span>‹‹</span> DRAG TO MOVE <span>››</span></footer>
+      <div id="district"></div>
+      <div id="firewall" hidden>
+        <b>SECTOR FIREWALL</b>
+        <div><span></span><span></span></div>
+      </div>
+      <div id="graze"></div>
+      <div id="data"></div>
+      <button id="overclock" aria-label="Activate Overclock"></button>
+      <div id="debug" hidden></div>
+      <div id="pulse"></div>
+      <footer>DRAG TO MOVE <span>↑</span> SWIPE TO JUMP</footer>
       <div id="overlay" hidden>
         <div id="message"></div>
         <div id="options" hidden>
           <div id="record"></div>
+          <div id="goals"></div>
+          <button id="kit"></button>
           <button id="shop">ARMORY</button>
           <button id="sound"></button>
           <button id="vibration"></button>
+          <button id="debug-toggle" aria-pressed="false">DEBUG OFF</button>
           <button id="update" aria-live="polite">UPDATE GAME</button>
           <button id="resume">RESUME</button>
         </div>
