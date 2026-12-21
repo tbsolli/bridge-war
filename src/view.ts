@@ -240,11 +240,24 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
   ring.visible = false;
   scene.add(ring);
   const dynamic = [blues, reds, brute, boots, flashes, shadows, shots, trim];
+  const shock = new T.Mesh(
+    new T.RingGeometry(0.93, 1, 48),
+    new T.MeshBasicMaterial({
+      color: 0xffae35,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  shock.rotation.x = -Math.PI / 2;
+  scene.add(shock);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let detonation = -10;
   let fired = -10,
     wounded = -10;
   let burst = -10,
     time = 0;
   const streaks: {
+    targets: number[];
     special: boolean;
     rocket: boolean;
     start: number;
@@ -263,6 +276,7 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
     if (type === "fire") {
       fired = time;
       streaks.push({
+        targets: x >= 0.5 ? [2.5] : [],
         special: game.special,
         rocket: game.weapon === "rocket",
         start: time,
@@ -271,13 +285,21 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         n,
       });
     }
+    if (type === "hit" || type === "impact") {
+      const volley = streaks.at(-1);
+      if (volley && volley.targets.length < volley.n) volley.targets.push(X(x));
+    }
+    if (type === "hit" && n >= 20) {
+      detonation = time;
+      shock.position.set(X(x), 0.14, Z(p));
+    }
     if (type === "impact" && n === 5) wounded = time;
     if (type === "claim") {
       burst = time;
       ring.position.set(X(x), 0.12, 7);
     }
     if (type === "hit" || type === "impact" || type === "claim") {
-      const gold = type === "claim";
+      const gold = type === "claim" || (type === "hit" && n >= 20);
       for (let i = 0; i < (gold ? 30 : n) && sparks.length < 240; i++)
         sparks.push({
           start: time,
@@ -334,10 +356,17 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       }
       shadows.add(x + 0.09 * s, 0.05, z - 0.06 * s, 0.87 * s, 1, 0.72 * s);
       const group = blue ? blues : boss ? brute : reds;
+      const recoil = reduced.matches
+        ? 0
+        : blue
+          ? Math.max(0, 1 - (time - fired) / 0.085) * 0.085
+          : boss
+            ? -Math.max(0, 1 - (time - wounded) / 0.13) * 0.21
+            : 0;
       group.add(
         x,
         0.075 + bounce * s,
-        z,
+        z + recoil,
         s,
         s,
         s,
@@ -386,7 +415,11 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       if (f.special && f.rocket) {
         const z = 6.6 - (time - f.start) * Math.max(18, (6.6 - f.end) * 4.2);
         if (z >= f.end) {
-          const x = Math.min(-0.4, Math.max(-4, X(f.x)));
+          const origin = Math.min(-0.4, Math.max(-4, X(f.x)));
+          const x =
+            origin +
+            (((f.targets[0] ?? origin) - origin) * (6.6 - z)) /
+              Math.max(0.01, 6.6 - f.end);
           shots.add(x, 0.8, z, 0.36, 0.32, 0.86, 0x37445d);
           shots.add(x, 0.8, z - 0.47, 0.24, 0.24, 0.25, 0xff3030);
           shots.add(x, 0.8, z + 0.63, 0.28, 0.25, 0.56, 0xff7317);
@@ -409,13 +442,17 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
       for (let i = 0; i < f.n; i++) {
         const z =
           6.75 -
-          (time - f.start) * Math.max(18, (6.75 - f.end) * 4.2) +
+          (time - f.start) * Math.max(26, (6.75 - f.end) * 7.25) +
           (i % 4) * 0.58;
         if (z < f.end || z > 6.85) continue;
-        const x =
+        const origin =
           Math.min(3.53, Math.max(-3.53, X(f.x))) +
           ((i % 8) - (Math.min(8, f.n) - 1) / 2) * 0.23 +
           Math.floor(i / 8) * 0.08;
+        const aim = f.targets.length ? f.targets[i % f.targets.length] : origin;
+        const x =
+          origin +
+          ((aim - origin) * 0.88 * (6.75 - z)) / Math.max(0.01, 6.75 - f.end);
         shots.add(
           x,
           0.63,
@@ -450,6 +487,13 @@ export function view(canvas: HTMLCanvasElement, game: Game) {
         s,
         a.gold ? 0xffdc17 : t < 0.22 ? 0xfff2ac : 0xff4931,
       );
+    }
+    const elapsed = time - detonation;
+    shock.visible = !reduced.matches && elapsed < 0.48;
+    if (shock.visible) {
+      const k = elapsed / 0.48;
+      shock.scale.setScalar(0.34 + 4.4 * (1 - (1 - k) ** 3));
+      shock.material.opacity = (1 - k) ** 2;
     }
     ring.visible = time - burst < 0.5;
     ring.scale.setScalar(0.35 + (time - burst) * 7);

@@ -108,3 +108,9 @@ Award one coin for a regular kill or 40 for a brute. Breaches earn nothing. Coin
 - Rapid fire costs 150 and 420 coins. Each level adds half a starting volley per second, up to five. The in-run limit remains ten.
 - The service rifle is free. The pulse rifle costs 320 and adds half the squad damage, rounded down, every fifth left-lane volley. The rocket launcher costs 650 and doubles every eighth left-lane volley. Equip one weapon at a time. Right-lane volleys cannot trigger or advance specials.
 - Across ten waves with identical switching, the starting loadout retained 89 soldiers and both fully upgraded loadouts retained 95. All 15 simulation tests and the production build passed. Chromium verified purchase, affordability, pause, persistent squad size after a version change and 340 units with nine draw calls. Device performance and audio remain unverified.
+
+## Combat feedback pass
+
+Prioritize the moment-to-moment feel of shooting, collecting gates and beating a brute. A streak begins displaying at five regular kills with gaps of at most one second of simulation time. The bar shows the remaining interval. Streaks are cosmetic and never change rewards, shots, damage or enemy timing. Gate bars show cumulative progress through both tiers. Claims report actual gains after caps and rounding.
+
+The build and 17 simulation tests passed. Chromium verified the +3 claim, the streak display, the ×2 claim from eight soldiers, the 40-coin brute victory and the purchase and reload path. The 340-unit test frame used nine draw calls. Check the mix, vibration, responsiveness and sustained frame rate on real phones.

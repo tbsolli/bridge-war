@@ -421,3 +421,107 @@ header {
   margin: 4cqw 0;
   color: #b9edff;
 }
+#combat {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-weight: 900;
+}
+.flying {
+  position: absolute;
+  left: -2.25cqw;
+  top: -2.25cqw;
+  opacity: 0;
+}
+#streak,
+#bonus,
+#victory {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  transform-origin: left center;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 5cqw;
+  letter-spacing: 0.12cqw;
+  text-shadow: 0 0.55cqw #092040;
+  background: #0a2446ee;
+  padding: 1.5cqw 3cqw;
+  border-radius: 2.4cqw;
+  border: 0.42cqw solid #77eaff;
+  box-shadow: 0 0.8cqw #07203e66;
+}
+#streak {
+  top: 90%;
+  font-style: italic;
+  font-size: 4.35cqw;
+  padding-bottom: 2.6cqw;
+  min-width: 23cqw;
+  text-align: center;
+  overflow: hidden;
+}
+#streak:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1.25cqw;
+  background: #70f6ff;
+  transform-origin: left;
+  transform: scaleX(var(--remaining));
+}
+#bonus,
+#victory {
+  opacity: 0;
+  color: #ffea7e;
+  border-color: #ffd552;
+  font-size: 4.2cqw;
+  top: 62%;
+}
+#victory {
+  top: 38%;
+  font-size: 5.1cqw;
+  padding: 2.8cqw 4cqw;
+}
+main:has(footer:not([style])) #streak {
+  visibility: hidden;
+}
+.gate b,
+#boss b {
+  display: inline-block;
+}
+.gate .track {
+  position: relative;
+  margin: 0 3cqw;
+}
+.gate .track:after {
+  content: "";
+  position: absolute;
+  left: 49%;
+  top: 0;
+  bottom: 0;
+  width: 2%;
+  background: #071b4c;
+}
+.gate i {
+  transition: transform 0.085s ease-out;
+}
+.gate.full {
+  border-color: #fffba4;
+  box-shadow:
+    0 0 0 0.6cqw #006be4,
+    0 0 3cqw #ffe655,
+    inset 0 0 2cqw #8cecff;
+}
+#boss .track {
+  background: linear-gradient(90deg, #641b35, #370c25);
+}
+#boss i {
+  transition: transform 0.09s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate i,
+  #boss i {
+    transition: none;
+  }
+}

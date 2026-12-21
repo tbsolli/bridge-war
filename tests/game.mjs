@@ -299,3 +299,30 @@ test("ten-wave fully upgraded runs stay within the additive and multiplier budge
     console.log(weapon, g.count, g.rate);
   }
 });
+
+import { Streak } from "../src/feel.ts";
+test("KO streak uses simulation ticks and expires after a one-second gap", () => {
+  const s = new Streak();
+  for (let i = 0; i < 5; i++) s.add(i * 15);
+  assert.equal(s.active(120), true);
+  assert.equal(s.active(121), false);
+  assert.equal(s.add(121), 1);
+  assert.equal(s.add(0), 1);
+});
+test("reward callouts report actual rounded gains and capped fire rate", () => {
+  const g = new Game();
+  g.count = 9n;
+  const calls = [];
+  g.effect = (type, x, p, n, detail) => {
+    if (type === "claim") calls.push(detail);
+  };
+  g.tick = 1;
+  claimMultiplier(g, 1);
+  g.rate = 9.5;
+  const gate = new Gate(2, g.count);
+  gate.age = 359;
+  gate.charge(gate.cost * 2n);
+  g.gates.push(gate);
+  g.step();
+  assert.deepEqual(calls, ["+6 THIS WAVE", "+0.5 VOLLEYS/S"]);
+});

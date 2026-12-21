@@ -1,3 +1,4 @@
+import { combatFeedback } from "./feel.ts";
 import { armory } from "./armory.ts";
 import { setupUpdate } from "./update.ts";
 import { feedback } from "./feedback.ts";
@@ -96,7 +97,9 @@ main.onpointerup =
     (e) => {
       if (e.pointerId === pointer) pointer = undefined;
     };
-game.effect = (type, x, p, n) => {
+const feel = combatFeedback(game, scene.project, reduced, fx.chord);
+game.effect = (type, x, p, n, detail) => {
+  feel.onEvent(type, x, p, n, detail);
   scene.effect(type, x, p, n);
   if (type === "fire" && game.special) fx.special(game.weapon === "rocket");
   else fx.play(type, x, p, n);
@@ -111,6 +114,23 @@ game.effect = (type, x, p, n) => {
       ],
       170,
     );
+  }
+  if (
+    type === "fire" &&
+    x >= 0.5 &&
+    game.gates[0]?.tier < 2 &&
+    !reduced.matches
+  ) {
+    labels
+      .get(game.gates[0])
+      ?.querySelector("b")
+      ?.animate(
+        [
+          { scale: "1.1", color: "#fffaaf" },
+          { scale: "1", color: "white" },
+        ],
+        115,
+      );
   }
   if (type === "pop") {
     const node = labels.get(game.gates[0]);
@@ -131,6 +151,7 @@ function label(node: HTMLElement, value: string) {
 }
 function hud() {
   shop.sync();
+  feel.draw();
   label(count, String(game.count));
   count.classList.toggle("boosted", game.temporary > 0n);
   count.style.fontSize = Math.min(6, 27 / count.textContent!.length) + "cqw";
@@ -163,9 +184,7 @@ function hud() {
     node.style.fontSize = (text.length > 4 ? 5.4 : 8) + "cqw";
     node.classList.toggle("full", g.tier === 2);
     node.querySelector("i")!.style.transform =
-      "scaleX(" +
-      (g.tier === 2 ? 1 : Number(((g.hits % g.cost) * 100n) / g.cost) / 100) +
-      ")";
+      "scaleX(" + Number((g.hits * 100n) / (2n * g.cost)) / 100 + ")";
   }
   const brute = game.enemies.find((e) => e.boss);
   const warning = game.tick >= 18 * HZ && game.tick <= 20 * HZ;

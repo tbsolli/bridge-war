@@ -28,7 +28,7 @@ try {
   await advance(100);
   await page.screenshot({ path: "/tmp/entry.png" });
   const session = await page.context().newCDPSession(page);
-  async function drag(end) {
+  async function drag(end, left = false) {
     await page.evaluate(() => {
       window.moved = new Promise((resolve) =>
         document.addEventListener("pointermove", () => resolve(true), {
@@ -37,8 +37,8 @@ try {
       );
     });
     for (const [type, x] of [
-      ["touchStart", 60],
-      ["touchMove", 310],
+      ["touchStart", left ? 310 : 60],
+      ["touchMove", left ? 60 : 310],
       [end, 0],
     ]) {
       if (type === "touchCancel") {
@@ -60,6 +60,7 @@ try {
   const b = await page.locator("canvas").boundingBox();
   assert.ok(Math.abs(b.width / b.height - 9 / 16) < 0.001);
   await advance(1300);
+  assert.equal(await page.locator("#bonus").textContent(), "+3 SOLDIERS");
   assert.equal(await page.locator("#count").textContent(), "11");
   await advance(1500);
   assert.ok(await page.locator("#overlay").isVisible());
@@ -94,7 +95,10 @@ try {
     .first()
     .evaluate((node) => getComputedStyle(node).borderColor);
   await page.locator("#resume").tap();
-  await advance(16700);
+  await advance(1000);
+  assert.ok(await page.locator("#streak").isVisible());
+  await page.screenshot({ path: "/tmp/streak.png" });
+  await advance(15700);
   await drag("touchCancel");
   const multi = page.locator(".gate.multiplier");
   await advance(3100);
@@ -111,6 +115,20 @@ try {
   await advance(1200);
   assert.equal(await page.locator("#boss b").textContent(), "321");
   await page.screenshot({ path: "/tmp/brute.png" });
+  for (let i = 0; i < 22 && (await multi.count()); i++) await advance(100);
+  assert.equal(await page.locator("#bonus").textContent(), "+8 THIS WAVE");
+  await drag("touchCancel", true);
+  for (
+    let i = 0;
+    i < 27 && !(await page.locator("#victory").textContent());
+    i++
+  )
+    await advance(200);
+  assert.match(
+    await page.locator("#victory").textContent(),
+    /BRUTE DOWN.*40 COINS/,
+  );
+  await page.screenshot({ path: "/tmp/victory.png" });
   await page.locator("#pause").tap();
   await page.locator("#shop").tap();
   await page.screenshot({ path: "/tmp/shop.png" });
@@ -118,7 +136,7 @@ try {
   assert.ok(before >= 80);
   await page.locator("#buy-squad").tap();
   assert.equal(Number(await page.locator("#coins").textContent()), before - 80);
-  assert.equal(await page.locator("#count").textContent(), "8");
+  assert.equal(await page.locator("#count").textContent(), "16");
   await page.locator("#back").tap();
   const stats = await page.evaluate(async () => {
     const { Game } = await import("/src/game.ts"),

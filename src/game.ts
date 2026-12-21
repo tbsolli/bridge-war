@@ -78,6 +78,7 @@ export type Effect = (
   x: number,
   p: number,
   n: number,
+  detail?: string,
 ) => void;
 export class Game {
   profile: Profile;
@@ -198,6 +199,8 @@ export class Game {
     ) {
       this.gates.shift();
       if (this.x >= 0.5) {
+        const before = this.count,
+          rate = this.rate;
         const n = gate.tier + 1;
         if (gate.kind === 3) {
           // Only the strongest tier applies. Never multiply the bonus itself
@@ -214,7 +217,20 @@ export class Game {
         } else if (gate.kind === 2)
           this.rate = Math.min(MAX_RATE, this.rate + n / 2);
         else this.count += BigInt(n * (gate.kind + 1));
-        this.effect("claim", this.x, 1, n);
+        const gain = this.count - before;
+        const detail =
+          gate.kind === 2
+            ? this.rate === rate
+              ? "MAX RATE"
+              : "+" + (this.rate - rate) + " VOLLEYS/S"
+            : "+" +
+              gain +
+              (gate.kind === 3
+                ? " THIS WAVE"
+                : gain === 1n
+                  ? " SOLDIER"
+                  : " SOLDIERS");
+        this.effect("claim", this.x, 1, n, detail);
       }
     }
     let kept = 0,

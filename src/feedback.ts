@@ -77,6 +77,10 @@ export function feedback() {
         "triangle",
       );
     }
+    if (heavy)
+      [392, 494, 587, 784].forEach((freq, i) =>
+        tone(freq, freq, 0.34, 0.075, 0.12 + i * 0.075),
+      );
     if (type === "loss") tone(175, 42, 0.22, 0.13);
     if (type === "pop") tone(550, 920, 0.11, 0.055);
     if (type === "claim")
@@ -88,5 +92,11 @@ export function feedback() {
     if (rocket) tone(152, 31, 0.36, 0.18, 0, "triangle");
     else tone(1100, 260, 0.135, 0.054);
   }
-  return { enable, play, special };
+  function chord(k: number) {
+    const notes = [392, 494, 587, 659, 784, 988];
+    const f = notes[Math.min(notes.length - 1, Math.floor(k / 10))];
+    tone(f, f, 0.15, 0.04);
+    tone(f * 1.5, f * 1.5, 0.12, 0.023, 0.04);
+  }
+  return { enable, play, special, chord };
 }
