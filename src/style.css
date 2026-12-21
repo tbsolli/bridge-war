@@ -292,3 +292,10 @@ footer span {
     animation: none;
   }
 }
+#options #update {
+  border-color: #e8c955;
+  color: #ffe280;
+}
+#options #update:disabled {
+  opacity: 0.7;
+}

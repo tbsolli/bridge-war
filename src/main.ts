@@ -1,3 +1,4 @@
+import { setupUpdate } from "./update.ts";
 import { feedback } from "./feedback.ts";
 import { Game, Gate, clamp, HZ, WAVE } from "./game.ts";
 import { view } from "./view.ts";
@@ -13,6 +14,9 @@ const fx = feedback(),
 const options = el("#options"),
   message = el("#message"),
   record = el("#record");
+const resetUpdate = setupUpdate(
+  document.querySelector<HTMLButtonElement>("#update")!,
+);
 let best = 1;
 try {
   best = Math.max(1, Number(localStorage.getItem("bridge.best")) || 1);
@@ -39,7 +43,10 @@ function cancel() {
 function setPaused(value: boolean) {
   cancel();
   paused = value;
-  if (!value) fx.enable();
+  if (!value) {
+    resetUpdate();
+    fx.enable();
+  }
   pause.classList.toggle("play", paused);
   pause.setAttribute("aria-label", paused ? "Resume" : "Pause");
   last = performance.now();

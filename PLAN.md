@@ -94,3 +94,8 @@ The same switching replay with wave-only multipliers and DPS-based bosses failed
 The simulation emits impact events without changing its damage calculations. Camera shake is limited to breaches and brute defeats. Pause controls save sound and vibration preferences alongside the highest wave reached. The game remains playable without audio, vibration or persistent storage.
 
 The production build and 11 simulation tests passed, including an identical full wave with and without event consumption. Chromium checked the +3 and ×2 gates, 321 HP brute, touch cancellation, pause settings and restart. The 340-unit stress frame used nine draw calls with 80 projectile instances. The virtual clock does not measure device FPS. Test actual vibration, sound levels, thermal performance and safe areas on phones.
+
+## Pause menu updates
+
+A production build carries a release ID derived from the HTML and Vite asset names. Check the published HTML without using the HTTP cache. Only navigate on a different valid release. Preserve local preferences and the best wave across updates. The active run restarts on a version change. Resume cancels a pending request.
+Chromium verified same-version checks, a simulated HTTP 503, navigation from a stale tab and preservation of the sound preference. All 11 simulation tests passed.

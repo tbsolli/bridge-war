@@ -27,3 +27,7 @@ Touch the bridge to enable synthesized sound, then drag to switch lanes. Pause t
 Every push to main runs the simulation tests and production build, then uploads the Pages artifact. The active Pages source is the gh-pages branch. Publish the contents of dist/ at its root after testing.
 
 For automatic deployment from main, a repository administrator must select GitHub Actions in Settings → Pages and allow main under Settings → Environments → github-pages → Deployment branches. Set the repository Actions variable BRIDGE_PAGES_ACTIONS to true after those permissions are in place. Run the workflow manually once to verify the change.
+
+## Updating an open tab
+
+Pause and tap **Update game**. A newer build starts a fresh run in the same tab. The best wave and preferences stay on the device. If the current build is already installed or the network check fails, resume the paused run. Returning to play cancels a pending check.

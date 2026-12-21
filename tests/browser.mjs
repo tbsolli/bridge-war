@@ -77,6 +77,15 @@ try {
     "false",
   );
   await page.screenshot({ path: "/tmp/paused.png" });
+  const update = page.locator("#update");
+  await update.tap();
+  await page.getByText("UP TO DATE", { exact: true }).waitFor();
+  const failedCheck = (route) =>
+    route.fulfill({ status: 503, body: "Unavailable" });
+  await page.route("**/*?update=*", failedCheck);
+  await update.tap();
+  await page.getByText("RETRY UPDATE", { exact: true }).waitFor();
+  await page.unroute("**/*?update=*", failedCheck);
   const time = await page.locator("#clock").textContent();
   await advance(1100);
   assert.equal(await page.locator("#clock").textContent(), time);
@@ -114,12 +123,24 @@ try {
     for (let i = 0; i < 60; i++) g.spawn(false, i / 60);
     scene.effect("fire", 0.25, 0, 40);
     scene.draw(0.1);
+    c.remove();
     return scene.stats();
   });
   console.log(stats);
   assert.equal(stats.units, 340);
   assert.ok(stats.bullets >= 40);
   assert.ok(stats.calls < 15);
+  // Simulate a stale tab and confirm the actual navigation preserves settings.
+  await page.evaluate(() => {
+    document.documentElement.dataset.release = "old";
+  });
+  await Promise.all([page.waitForURL(/update=/), update.tap()]);
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("bridge.sound")),
+    "off",
+  );
+  assert.equal(await page.getAttribute("html", "data-release"), "dev");
+  console.log("Passed update, retry, reload and local preferences");
   console.log("Passed portrait, pause, touch cancellation and gate charge");
 } finally {
   await browser.close();
