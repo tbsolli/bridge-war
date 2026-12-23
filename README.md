@@ -1,8 +1,16 @@
-# bridge-war
+# Bridge Watch · Neon Skyway
 
-## Bridge Watch · Neon Skyway
+**Build your squad. Break the firewall. Rule the skyline.**
 
-[Play Bridge Watch](https://tbsolli.github.io/bridge-war/)
+A mobile-first arcade shooter with automatic fire, shifting lanes and an evolving Skyline HQ.
+
+**[▶ Play in browser](https://tbsolli.github.io/bridge-war/)** · [How to play](#running-the-skyway) · [Development](#development) · [Plan](PLAN.md) · [All projects](https://tbsolli.github.io/)
+
+## The first run
+
+| Move | Collect | Upgrade |
+| --- | --- | --- |
+| Drag sideways to steer through the sector | Claim gates, weapons and Data Shards | Build permanent HQ upgrades and choose new weapons |
 
 Drag horizontally to move. Your squad fires automatically. New enemies and gates swap sides two or three times per sector without warning. Clear the nearest enemies in your lane to shoot the gate behind them. Stay in the gate’s lane as it reaches the squad to collect it. Gold gates lend the entire squad a pulse rifle or rocket launcher for the rest of the sector. Charge the gate to increase special-shot frequency. Additions last for the run. Violet multipliers last for one sector and cap at ×2.
 
